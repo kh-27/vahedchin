@@ -234,6 +234,7 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
           dispatch={dispatch}
           faculty={place.faculty}
           department={place.department}
+          onGenerate={run}
           onPlace={(faculty, department) => setPlace({ faculty, department })}
         />
       )}

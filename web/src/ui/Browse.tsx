@@ -23,12 +23,14 @@ export function Browse({
   faculty,
   department,
   onPlace,
+  onGenerate,
 }: {
   index: TermIndex;
   scenario: Scenario;
   dispatch: (a: Action) => void;
   faculty: string;
   department: number | null;
+  onGenerate: () => void;
   onPlace: (faculty: string, department: number | null) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -36,6 +38,7 @@ export function Browse({
   const [reportMessage, setReportMessage] = useState("");
   const [reportText, setReportText] = useState("");
   const [pendingGroups, setPendingGroups] = useState<string[] | null>(null);
+  const [pendingSource, setPendingSource] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
   const reportCodes = useMemo(() => scenario.reportGroups ? new Set(scenario.reportGroups) : null, [scenario.reportGroups]);
   const reportCourses = useMemo(() => reportCodes ? [...index.courses.values()].filter((c) => c.groups.some((g) => reportCodes.has(g.code))) : null, [index, reportCodes]);
@@ -45,6 +48,7 @@ export function Browse({
   const list: CourseInfo[] = found ? found.results.filter((c) => !reportCodes || c.groups.some((g) => reportCodes.has(g.code))) : reportCourses ?? (department !== null ? (index.byDepartment.get(department) ?? []) : []);
 
   const reviewReport = (codes: string[]) => {
+    setPendingSource(codes);
     const matches = codes.filter(code => index.byCode.has(code));
     setPendingGroups(matches.length ? matches : null);
     setReportMessage(matches.length
@@ -119,7 +123,7 @@ export function Browse({
             return <li key={code}>{group.name} · <bdi>{fa(code)}</bdi> · {group.teacher}</li>;
           })}</ul>
           <button className="primary" onClick={() => {
-            dispatch({ type: "setReportGroups", codes: pendingGroups });
+            dispatch({ type: "setReportGroups", codes: pendingGroups, sourceCodes: pendingSource });
             setShown(PAGE);
             setPendingGroups(null);
             setReportMessage("");
@@ -136,6 +140,7 @@ export function Browse({
           </button>
         </details>
         {reading && <ScheduleLoader>{tr("در حال خواندن گروه‌های درسی از گزارش…", "Reading course groups from the report…", "جارٍ قراءة مجموعات المقررات من التقرير…")}</ScheduleLoader>}
+        {reportCodes && <ReportMatches codes={scenario.reportSourceCodes ?? scenario.reportGroups!} index={index} legacy={!scenario.reportSourceCodes} />}
         {reportMessage && <p role="status" className="small">{reportMessage}</p>}{reportCodes && <div className="row wrap gap"><span>{tr("فیلتر گزارش فعال است", "Report filter is active", "تصفية التقرير مفعّلة")}</span><button className="secondary small-btn" onClick={() => { dispatch({ type: "setReportGroups", codes: null }); setReportMessage(""); }}>{tr("حذف فیلتر", "Clear filter", "إزالة التصفية")}</button></div>}
       </div>
       {found && (
@@ -145,6 +150,10 @@ export function Browse({
       )}
       {!found && !reportCodes && department === null && <p className="muted">{t("دانشکده و گروه آموزشی را انتخاب کنید، یا جست‌وجو کنید.")}</p>}
 
+      <div className="card row wrap between gap">
+        <span>{tr("درس‌های انتخاب‌شده", "Selected courses", "المقررات المختارة")}: {fa(scenario.courses.length)}</span>
+        <button className="primary" disabled={scenario.courses.length === 0 || reading} onClick={onGenerate}>{t("چیدن خودکار")}</button>
+      </div>
       <ul className="plain courses">
         {list.slice(0, shown).map((c) => (
           <CourseCard key={c.course} c={c} index={index} scenario={scenario} dispatch={dispatch} showFaculty={found !== null} />
@@ -246,4 +255,25 @@ function reportError(error: unknown) {
     case "too_large": return tr("حد فایل ۱۵ مگابایت و ۵۰ صفحه است.", "File limit: 15 MB and 50 pages.", "الحد الأقصى ١٥ ميغابايت و٥٠ صفحة.");
     default: return tr("فایل PDF باز نشد. یک نسخه سالم و بدون رمز انتخاب کنید.", "Could not open the PDF. Select an intact, unlocked copy.", "تعذر فتح الملف. اختر نسخة سليمة وغير محمية بكلمة مرور.");
   }
+}
+
+
+function ReportMatches({ codes, index, legacy }: { codes: string[]; index: TermIndex; legacy: boolean }) {
+  const matched = codes.filter(code => index.byCode.has(code));
+  const missing = codes.filter(code => !index.byCode.has(code));
+  return <div className="card stack">
+    {legacy && <p className="small muted">{tr("این فیلتر از نسخهٔ قبلی است؛ برای شمارش کدهای ناموجود، گزارش را دوباره وارد کنید.", "Older filter; import the report again to count missing codes.", "هذا فلتر قديم؛ أعد إدخال التقرير لحساب الرموز الغائبة.")}</p>}
+    <strong>{legacy ? tr(`${fa(matched.length)} گروه تطبیق‌یافته`, `${matched.length} matched groups`, `${fa(matched.length)} مجموعة مطابقة`) : tr(`تطبیق با دادهٔ ترم — ${fa(matched.length)} گروه موجود، ${fa(missing.length)} گروه ناموجود`, `Semester data — ${matched.length} matched, ${missing.length} missing groups`, `بيانات الفصل — ${fa(matched.length)} مجموعة مطابقة، ${fa(missing.length)} مجموعة غير موجودة`)}</strong>
+    <details>
+      <summary>{tr("گروه‌های تطبیق‌یافته", "Matched groups", "المجموعات المطابقة")} ({fa(matched.length)})</summary>
+      <ul className="plain report-preview">{matched.map(code => {
+        const group = index.byCode.get(code)!;
+        return <li key={code}>{group.name} · <bdi>{fa(code)}</bdi> · {group.teacher}</li>;
+      })}</ul>
+    </details>
+    {missing.length > 0 && <details>
+      <summary>{tr("کدهای موجود در گزارش که در دادهٔ ترم نبودند", "Report codes absent from semester data", "رموز التقرير الغائبة عن بيانات الفصل")} ({fa(missing.length)})</summary>
+      <ul className="plain report-preview">{missing.map(code => <li key={code}><bdi>{fa(code)}</bdi></li>)}</ul>
+    </details>}
+  </div>;
 }
