@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { t, tr } from "../lib/i18n";
 /** FR-40: weekly table with continuous hours, a color per course and odd/even marks. */
 
@@ -14,14 +15,24 @@ export function courseColor(index: number): string {
 }
 
 export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (course: string) => number }) {
+  const [selected, setSelected] = useState<string | null>(null);
   const layout = weekLayout(groups);
   if (!layout) return <p className="muted">{t("هنوز کلاسی در این برنامه نیست.")}</p>;
   const { days, t0, t1, blocks } = layout;
   const hours = Array.from({ length: (t1 - t0) / 60 + 1 }, (_, i) => t0 / 60 + i);
-  const columns = `2.2rem repeat(${days.length}, 1fr)`;
+  const columns = `var(--hours-width, 2.2rem) repeat(${days.length}, minmax(0, 1fr))`;
+  const duration = Math.max(60, t1 - t0);
+  const keyOf = (b: typeof blocks[number]) => [b.group.code, b.day, b.start, b.end].join(":");
+  const detail = blocks.find(b => keyOf(b) === selected);
+  const describe = (b: typeof blocks[number]) => [
+    fa(b.group.name), t(DAY_NAMES[b.day]!), fa(b.session.start) + "–" + fa(b.session.end),
+    b.group.teacher && fa(b.group.teacher), b.session.place && fa(b.session.place), weekLabel(b.session),
+    b.conflict && tr("تداخل کلاس", "Class conflict", "تعارض محاضرة"),
+  ].filter(Boolean).join(" — ");
+
 
   return (
-    <div className="week-scroll" tabIndex={0} role="region" aria-label={t("جدول هفتگی")}>
+    <div className="week-view"><div className="week-scroll" tabIndex={0} role="region" aria-label={t("جدول هفتگی")}>
     <div className="week" role="table" aria-label={t("جدول هفتگی")}>
       <div className="week-head" role="row" style={{ gridTemplateColumns: columns }}>
         <span />
@@ -31,32 +42,36 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
           </span>
         ))}
       </div>
-      <div className="week-body" style={{ gridTemplateColumns: columns, height: (t1 - t0) * PX_PER_MIN }}>
+      <div className="week-body" style={{ gridTemplateColumns: columns, height: `var(--week-height, ${duration * PX_PER_MIN}px)` }}>
         <div className="week-hours">
           {hours.map((h) => (
-            <span key={h} style={{ top: (h * 60 - t0) * PX_PER_MIN }}>
+            <span key={h} style={{ top: `${(h * 60 - t0) / duration * 100}%` }}>
               {fa(h)}
             </span>
           ))}
         </div>
         {days.map((d) => (
-          <div key={d} className="week-day" role="cell" style={{ backgroundSize: `100% ${60 * PX_PER_MIN}px` }}>
+          <div key={d} className="week-day" role="cell" style={{ backgroundSize: `100% ${60 / duration * 100}%` }}>
             {blocks
               .filter((b) => b.day === d)
               .map((b, i) => {
                 const extra = weekLabel(b.session);
                 return (
-                  <div
+                  <button
+                    type="button"
+                    aria-label={describe(b)}
+                    aria-pressed={selected === keyOf(b)}
+                    onClick={() => setSelected(selected === keyOf(b) ? null : keyOf(b))}
                     key={i}
                     className={`block${b.conflict ? " conflict" : ""}${b.mark ? " partial" : ""}`}
                     style={{
-                      top: (b.start - t0) * PX_PER_MIN,
-                      height: Math.max(18, (b.end - b.start) * PX_PER_MIN - 2),
+                      top: `${(b.start - t0) / duration * 100}%`,
+                      height: `calc(${(b.end - b.start) / duration * 100}% - 2px)`,
                       insetInlineStart: `${(b.lane / b.lanes) * 100}%`,
                       width: `${100 / b.lanes}%`,
                       background: courseColor(colorOf(b.group.course)),
                     }}
-                    title={`${fa(b.group.name)} — ${fa(b.session.start)}–${fa(b.session.end)}${extra ? ` — ${extra}` : ""}${b.group.teacher ? ` — ${fa(b.group.teacher)}` : ""}${b.session.place ? ` — ${fa(b.session.place)}` : ""}`}
+                    title={describe(b)}
                   >
                     {b.mark && <span className="mark">{b.mark}</span>}
                     <span className="block-name">{fa(b.group.name)}</span>
@@ -65,13 +80,18 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
                     <span className="block-time">
                       {fa(b.session.start)}–{fa(b.session.end)}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
           </div>
         ))}
       </div>
     </div>
+    </div>
+    {detail && <div className="week-selection card" role="status">
+      <p>{describe(detail)}</p>
+      <button className="link small-btn" onClick={() => setSelected(null)}>{tr("بستن", "Close", "إغلاق")}</button>
+    </div>}
     </div>
   );
 }
