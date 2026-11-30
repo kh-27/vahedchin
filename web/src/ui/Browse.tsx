@@ -96,9 +96,12 @@ export function Browse({
         )}
       </div>
 
-      <div className="card stack"><h2>{tr("گزارش ۲۱۱ یا ۲۱۲ گلستان", "Golestan report 211 or 212", "تقرير گلستان ٢١١ أو ٢١٢")}</h2>
-        <p className="small muted">{tr("فایل فقط در مرورگر شما خوانده می‌شود. گروه‌های تطبیق‌یافته نمایش داده می‌شوند؛ درس‌های موردنظر را خودتان انتخاب کنید.", "The file is read only in your browser. Matching groups are shown; choose your courses yourself.", "يُقرأ الملف في متصفحك فقط. تظهر المجموعات المطابقة؛ اختر مقرراتك بنفسك.")}</p>
-        <label className="field"><span>{tr("بارگذاری فایل PDF", "Upload PDF", "تحميل ملف PDF")}</span><input type="file" accept="application/pdf,.pdf" disabled={reading} onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; setReading(true); setReportMessage(""); try { const codes = await readGolestanReport(file); const matches = codes.filter((code) => index.byCode.has(code)); if (!matches.length) { setReportMessage(tr("هیچ گروهی با داده ترم فعلی تطبیق نداشت؛ ترم گزارش را بررسی کنید.", "No groups match the current semester data; check the report semester.", "لا توجد مجموعات مطابقة لبيانات الفصل الحالي؛ تحقق من فصل التقرير.")); return; } dispatch({ type: "setReportGroups", codes: matches }); setShown(PAGE); setReportMessage(tr(`${fa(matches.length)} گروه تطبیق یافت؛ ${fa(codes.length - matches.length)} گروه در داده فعلی نبود.`, `${matches.length} groups matched; ${codes.length - matches.length} were absent from current data.`, `طابقت ${fa(matches.length)} مجموعة؛ لم توجد ${fa(codes.length - matches.length)} مجموعة في البيانات الحالية.`)); } catch (error) { setReportMessage(reportError(error)); } finally { setReading(false); } }} /></label>
+      <div className="report-panel stack">
+        <label className="report-upload">
+          <span className="upload-icon" aria-hidden="true">↑</span>
+          <strong>{tr("گزارش ۲۱۱ یا ۲۱۲ گلستان", "Golestan report 211 or 212", "تقرير گلستان ٢١١ أو ٢١٢")}</strong>
+          <span className="upload-action">{tr("بارگذاری PDF", "Upload PDF", "تحميل PDF")}</span>
+          <input type="file" accept="application/pdf,.pdf" disabled={reading} onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; setReading(true); setReportMessage(""); try { const codes = await readGolestanReport(file); const matches = codes.filter((code) => index.byCode.has(code)); if (!matches.length) { setReportMessage(tr("هیچ گروهی با داده ترم فعلی تطبیق نداشت؛ ترم گزارش را بررسی کنید.", "No groups match the current semester data; check the report semester.", "لا توجد مجموعات مطابقة لبيانات الفصل الحالي؛ تحقق من فصل التقرير.")); return; } dispatch({ type: "setReportGroups", codes: matches }); setShown(PAGE); setReportMessage(tr(`${fa(matches.length)} گروه تطبیق یافت؛ ${fa(codes.length - matches.length)} گروه در داده فعلی نبود.`, `${matches.length} groups matched; ${codes.length - matches.length} were absent from current data.`, `طابقت ${fa(matches.length)} مجموعة؛ لم توجد ${fa(codes.length - matches.length)} مجموعة في البيانات الحالية.`)); } catch (error) { setReportMessage(reportError(error)); } finally { setReading(false); } }} /></label>
         {reading && <ScheduleLoader>{tr("در حال خواندن گروه‌های درسی از گزارش…", "Reading course groups from the report…", "جارٍ قراءة مجموعات المقررات من التقرير…")}</ScheduleLoader>}
         {reportMessage && <p role="status" className="small">{reportMessage}</p>}{reportCodes && <div className="row wrap gap"><span>{tr("فیلتر گزارش فعال است", "Report filter is active", "تصفية التقرير مفعّلة")}</span><button className="secondary small-btn" onClick={() => { dispatch({ type: "setReportGroups", codes: null }); setReportMessage(""); }}>{tr("حذف فیلتر", "Clear filter", "إزالة التصفية")}</button></div>}
       </div>
@@ -141,6 +144,7 @@ function CourseCard({
   const inPlan = scenario.courses.some((x) => x.course === c.course);
   const gender = scenario.settings.gender;
   const groups = c.groups.filter((g) => genderAllowed(g, gender) && (!scenario.reportGroups || scenario.reportGroups.includes(g.code)));
+  const teachers = [...new Set(groups.map(g => g.teacher.trim()).filter(Boolean))];
   const hidden = c.groups.length - groups.length;
   const picked = scenario.picks[c.course];
   const others = [...Object.entries(scenario.picks).filter(([course]) => course !== c.course).map(([, code]) => index.byCode.get(code)).filter((g) => g !== undefined), ...scenario.manualEvents.map(manualEventGroup)];
@@ -151,8 +155,10 @@ function CourseCard({
       <div className="course-head">
         <button className="link course-title" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="course-name">{fa(c.name)}</span>
-          <span className="muted small">
-            {fa(c.course)}، {faNumber(c.units)} {tr("واحد", "credits", "وحدات")}، {fa(groups.length)} {tr("گروه", "groups", "مجموعات")}
+          <span className="course-meta">
+            <span className="meta-code">{tr("کد", "Code", "الرمز")} <bdi>{fa(c.course)}</bdi></span>
+            <span className="meta-units">{faNumber(c.units)} {tr("واحد", "credits", "وحدات")}</span>
+            <span className="meta-groups">{fa(groups.length)} {tr("گروه", "groups", "مجموعات")}</span>
           </span>
           {showFaculty && <span className="muted small">{faculties}</span>}
         </button>
@@ -163,6 +169,17 @@ function CourseCard({
           {inPlan ? t("حذف از برنامه") : t("افزودن")}
         </button>
       </div>
+      {groups.length > 0 && <div className="course-teachers">
+        <span className="small muted">{tr("استاد", "Instructor", "الأستاذ")}</span>
+        {teachers.length === 0 && <span>{tr("اعلام نشده", "To be announced", "لم يُعلن بعد")}</span>}
+        {(open ? teachers : teachers.slice(0, 1)).map(name => <span className="teacher-rating" key={name}>
+          <span>{name}</span>
+          <span className="rating-stars" role="img" aria-label={tr("بدون امتیاز", "Not yet rated", "لا يوجد تقييم")} title={tr("بدون امتیاز", "Not yet rated", "لا يوجد تقييم")}>☆☆☆☆☆</span>
+        </span>)}
+        {!open && teachers.length > 1 && <button className="link small-btn" onClick={() => setOpen(true)}>
+          +{fa(teachers.length - 1)} {tr("استاد دیگر", "more instructors", "أساتذة آخرون")}
+        </button>}
+      </div>}
       {open && (
         <ul className="plain groups">
           {groups.map((g) => (

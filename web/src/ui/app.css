@@ -279,3 +279,19 @@ input[type="search"]:focus, input[type="text"]:focus, select:focus {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+
+.course-meta, .course-teachers, .teacher-rating { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+.course-meta { margin-block: .4rem .2rem; font-size: .8rem; }
+.course-meta > span { padding: .12rem .6rem; border-radius: .45rem; color: var(--fg); font-variant-numeric: tabular-nums; }
+.meta-code { background: var(--c2); }
+.meta-units { background: var(--c0); }
+.meta-groups { background: var(--c4); }
+.course-teachers { border-block-start: 1px solid var(--border); margin-block-start: .65rem; padding-block-start: .6rem; font-size: .9rem; }
+.teacher-rating { gap: .35rem; }
+.rating-stars { color: var(--muted); letter-spacing: .05em; line-height: 1; }
+.report-panel { margin-block: 1rem; }
+.report-upload { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: 1rem; border: 1px dashed var(--accent); border-radius: var(--radius); background: color-mix(in srgb, var(--card) 93%, var(--accent)); }
+.report-upload:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.report-upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.upload-icon { display: grid; place-items: center; border-radius: .55rem; width: 2rem; height: 2rem; color: var(--accent); background: var(--card); font-size: 1.4rem; }
+.upload-action { margin-inline-start: auto; border-radius: .55rem; background: var(--accent); color: var(--accent-fg); padding: .3rem .8rem; font-weight: 600; }
