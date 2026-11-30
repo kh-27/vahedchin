@@ -30,7 +30,7 @@ export async function readGolestanReport(file: File): Promise<string[]> {
         });
         // Older Golestan exports place the number alone in the top margin.
         const oldHeading = [...rows].some(([y, row]) => y > page.view[1]! + (page.view[3]! - page.view[1]!) * .92
-          && row.some(item => /(?:^|\D)212(?!\d)/.test(item.text)));
+          && /(?:^|\D)21[12](?!\d)/.test(row.sort((a, b) => a.x - b.x).map(item => item.text).join("")));
         if (!hasHeading && !oldHeading) throw new Error("wrong_report");
       }
       for (const row of rows.values()) {
