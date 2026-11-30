@@ -5,7 +5,7 @@ import { t, tr } from "../lib/i18n";
 import { useMemo, useState } from "react";
 import { sessionsConflict } from "../core/conflict";
 import { manualEventGroup } from "../app/scenario";
-import { readReport212 } from "../lib/report212";
+import { readGolestanReport } from "../lib/report212";
 import { genderAllowed } from "../core/rules";
 import type { Action, Scenario } from "../app/scenario";
 import { departmentsOf, search, type CourseInfo, type TermIndex } from "../app/termIndex";
@@ -96,11 +96,11 @@ export function Browse({
         )}
       </div>
 
-      <div className="card stack"><h2>{tr("گزارش ۲۱۲ گلستان", "Golestan report 212", "تقرير گلستان ٢١٢")}</h2>
+      <div className="card stack"><h2>{tr("گزارش ۲۱۱ یا ۲۱۲ گلستان", "Golestan report 211 or 212", "تقرير گلستان ٢١١ أو ٢١٢")}</h2>
         <p className="small muted">{tr("فایل فقط در مرورگر شما خوانده می‌شود. گروه‌های تطبیق‌یافته نمایش داده می‌شوند؛ درس‌های موردنظر را خودتان انتخاب کنید.", "The file is read only in your browser. Matching groups are shown; choose your courses yourself.", "يُقرأ الملف في متصفحك فقط. تظهر المجموعات المطابقة؛ اختر مقرراتك بنفسك.")}</p>
-        <label className="field"><span>{tr("بارگذاری فایل PDF", "Upload PDF", "تحميل ملف PDF")}</span><input type="file" accept="application/pdf,.pdf" disabled={reading} onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; setReading(true); setReportMessage(""); try { const codes = await readReport212(file); const matches = codes.filter((code) => index.byCode.has(code)); if (!matches.length) { setReportMessage(tr("هیچ گروهی با داده ترم فعلی تطبیق نداشت؛ ترم گزارش را بررسی کنید.", "No groups match the current semester data; check the report semester.", "لا توجد مجموعات مطابقة لبيانات الفصل الحالي؛ تحقق من فصل التقرير.")); return; } dispatch({ type: "setReportGroups", codes: matches }); setShown(PAGE); setReportMessage(tr(`${fa(matches.length)} گروه تطبیق یافت؛ ${fa(codes.length - matches.length)} گروه در داده فعلی نبود.`, `${matches.length} groups matched; ${codes.length - matches.length} were absent from current data.`, `طابقت ${fa(matches.length)} مجموعة؛ لم توجد ${fa(codes.length - matches.length)} مجموعة في البيانات الحالية.`)); } catch { setReportMessage(tr("فایل خوانده نشد یا ساختار گزارش پشتیبانی نمی‌شود.", "The file could not be read or the report format is unsupported.", "تعذرت قراءة الملف أو أن تنسيق التقرير غير مدعوم.")); } finally { setReading(false); } }} /></label>
-        {reading && <ScheduleLoader>{tr("در حال خواندن گروه‌های درسی از گزارش ۲۱۲…", "Reading course groups from report 212…", "جارٍ قراءة مجموعات المقررات من التقرير ٢١٢…")}</ScheduleLoader>}
-        {reportMessage && <p role="status" className="small">{reportMessage}</p>}{reportCodes && <div className="row wrap gap"><span>{tr("فیلتر گزارش ۲۱۲ فعال است", "Report 212 filter is active", "تصفية التقرير ٢١٢ مفعّلة")}</span><button className="secondary small-btn" onClick={() => { dispatch({ type: "setReportGroups", codes: null }); setReportMessage(""); }}>{tr("حذف فیلتر", "Clear filter", "إزالة التصفية")}</button></div>}
+        <label className="field"><span>{tr("بارگذاری فایل PDF", "Upload PDF", "تحميل ملف PDF")}</span><input type="file" accept="application/pdf,.pdf" disabled={reading} onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; setReading(true); setReportMessage(""); try { const codes = await readGolestanReport(file); const matches = codes.filter((code) => index.byCode.has(code)); if (!matches.length) { setReportMessage(tr("هیچ گروهی با داده ترم فعلی تطبیق نداشت؛ ترم گزارش را بررسی کنید.", "No groups match the current semester data; check the report semester.", "لا توجد مجموعات مطابقة لبيانات الفصل الحالي؛ تحقق من فصل التقرير.")); return; } dispatch({ type: "setReportGroups", codes: matches }); setShown(PAGE); setReportMessage(tr(`${fa(matches.length)} گروه تطبیق یافت؛ ${fa(codes.length - matches.length)} گروه در داده فعلی نبود.`, `${matches.length} groups matched; ${codes.length - matches.length} were absent from current data.`, `طابقت ${fa(matches.length)} مجموعة؛ لم توجد ${fa(codes.length - matches.length)} مجموعة في البيانات الحالية.`)); } catch (error) { setReportMessage(reportError(error)); } finally { setReading(false); } }} /></label>
+        {reading && <ScheduleLoader>{tr("در حال خواندن گروه‌های درسی از گزارش…", "Reading course groups from the report…", "جارٍ قراءة مجموعات المقررات من التقرير…")}</ScheduleLoader>}
+        {reportMessage && <p role="status" className="small">{reportMessage}</p>}{reportCodes && <div className="row wrap gap"><span>{tr("فیلتر گزارش فعال است", "Report filter is active", "تصفية التقرير مفعّلة")}</span><button className="secondary small-btn" onClick={() => { dispatch({ type: "setReportGroups", codes: null }); setReportMessage(""); }}>{tr("حذف فیلتر", "Clear filter", "إزالة التصفية")}</button></div>}
       </div>
       {found && (
         <p className="muted small search-count">
@@ -186,4 +186,15 @@ function CourseCard({
       )}
     </li>
   );
+}
+
+function reportError(error: unknown) {
+  switch (error instanceof Error && error.message) {
+    case "wrong_report": return tr("شماره گزارش شناسایی نشد. فایل گزارش ۲۱۱ یا ۲۱۲ گلستان را انتخاب کنید.", "Select a Golestan report 211 or 212 PDF.", "اختر ملف تقرير گلستان ٢١١ أو ٢١٢.");
+    case "image_only": return tr("متن قابل انتخاب پیدا نشد. از صفحه چاپ گلستان، ذخیره به‌صورت PDF را انتخاب کنید.", "No selectable text found. Use Save as PDF in Golestan’s print dialog.", "لم نجد نصاً قابلاً للتحديد. احفظ التقرير بصيغة PDF من نافذة الطباعة.");
+    case "no_codes": return tr("کد درس و گروه خوانده نشد. گزارش کامل را دوباره به‌صورت PDF ذخیره کنید.", "Could not read the group codes. Save the full report as PDF again.", "تعذرت قراءة رموز المجموعات. احفظ التقرير الكامل بصيغة PDF مرة أخرى.");
+    case "too_many_pages":
+    case "too_large": return tr("حد فایل ۱۵ مگابایت و ۵۰ صفحه است.", "File limit: 15 MB and 50 pages.", "الحد الأقصى ١٥ ميغابايت و٥٠ صفحة.");
+    default: return tr("فایل PDF باز نشد. یک نسخه سالم و بدون رمز انتخاب کنید.", "Could not open the PDF. Select an intact, unlocked copy.", "تعذر فتح الملف. اختر نسخة سليمة وغير محمية بكلمة مرور.");
+  }
 }

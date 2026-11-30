@@ -1,7 +1,7 @@
 import { latinDigits } from "./text";
 
 /** Extract course/group codes only from the rightmost table column, leaving personal data in memory. */
-export async function readReport212(file: File): Promise<string[]> {
+export async function readGolestanReport(file: File): Promise<string[]> {
   if (file.size > 15 * 1024 * 1024) throw new Error("too_large");
   const pdfjs = await import("pdfjs-dist");
   const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
@@ -13,25 +13,43 @@ export async function readReport212(file: File): Promise<string[]> {
     const codes = new Set<string>();
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
-      const width = page.view[2]! - page.view[0]!;
-      const height = page.view[3]! - page.view[1]!;
       const content = await page.getTextContent();
-      if (n === 1) {
-        const heading = latinDigits(content.items.filter((item) => "str" in item && item.transform[5]! > height * 0.92).map((item) => "str" in item ? item.str : "").join(""));
-        if (!heading.includes("212")) throw new Error("not_report_212");
-      }
-      const rows = new Map<number, { x: number; text: string }[]>();
+      const rows = new Map<number, { x: number; width: number; text: string }[]>();
       for (const item of content.items) {
         if (!("str" in item) || !item.str.trim()) continue;
-        const [x, y] = [item.transform[4]!, item.transform[5]!];
-        if (x < width * 0.91 || y > height * 0.88 || y < height * 0.03) continue;
-        const key = Math.round(y);
-        const row = rows.get(key) ?? [];
-        row.push({ x, text: item.str }); rows.set(key, row);
+        const y = Math.round(item.transform[5]!);
+        const row = rows.get(y) ?? [];
+        row.push({ x: item.transform[4]!, width: item.width, text: latinDigits(item.str.normalize("NFKC")).trim() });
+        rows.set(y, row);
+      }
+      if (n === 1) {
+        if (!rows.size) throw new Error("image_only");
+        const hasHeading = [...rows.values()].some(row => {
+          const line = row.map(item => item.text).join(" ");
+          return line.includes("گزارش") && /(?:^|\D)21[12](?!\d)/.test(line);
+        });
+        // Older Golestan exports place the number alone in the top margin.
+        const oldHeading = [...rows].some(([y, row]) => y > page.view[1]! + (page.view[3]! - page.view[1]!) * .92
+          && row.some(item => /(?:^|\D)212(?!\d)/.test(item.text)));
+        if (!hasHeading && !oldHeading) throw new Error("wrong_report");
       }
       for (const row of rows.values()) {
-        const value = latinDigits(row.sort((a, b) => a.x - b.x).map((item) => item.text).join("").replace(/\s/g, ""));
-        if (/^\d{7}_\d{2}$/.test(value)) codes.add(value);
+        let run = "";
+        let right = 0;
+        const collect = () => {
+          if (/^\d{7}_\d{2}$/.test(run)) codes.add(run);
+        };
+        for (const item of row.sort((a, b) => a.x - b.x)) {
+          if (item.x < (page.view[0]! + page.view[2]!) / 2) continue;
+          const token = item.text.replace(/\s/g, "");
+          if (item.x - right > 3 || !/^[0-9_]+$/.test(token)) {
+            collect();
+            run = "";
+          }
+          if (/^[0-9_]+$/.test(token)) run += token;
+          right = item.x + item.width;
+        }
+        collect();
       }
       page.cleanup();
     }
