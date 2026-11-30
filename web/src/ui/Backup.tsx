@@ -1,3 +1,4 @@
+import { ScheduleLoader } from "./ScheduleLoader";
 import { t, tr } from "../lib/i18n";
 /** FR-07: save all scenarios to a JSON file, and add scenarios from such a file. */
 
@@ -10,6 +11,8 @@ export function Backup({ state, dispatch }: { state: AppState; dispatch: (a: Act
   const input = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const [reading, setReading] = useState(false);
+
   const save = () => {
     const today = new Date().toISOString().slice(0, 10);
     const blob = new Blob([JSON.stringify(exportFile(state), null, 1)], { type: "application/json" });
@@ -17,12 +20,16 @@ export function Backup({ state, dispatch }: { state: AppState; dispatch: (a: Act
   };
 
   const load = async (file: File) => {
+    setReading(true);
+    setMessage(null);
     try {
       const scenarios = parseImport(await file.text());
       dispatch({ type: "importScenarios", scenarios });
       setMessage({ ok: true, text: `${fa(scenarios.length)} ${tr("برنامه اضافه شد.", "schedules imported.", "جداول مستوردة.")}` });
     } catch (e) {
       setMessage({ ok: false, text: e instanceof ImportError ? e.message : t("خواندن فایل ممکن نشد.") });
+    } finally {
+      setReading(false);
     }
   };
 
@@ -34,13 +41,14 @@ export function Backup({ state, dispatch }: { state: AppState; dispatch: (a: Act
         <button className="secondary" onClick={save}>
           {tr("دانلود همه برنامه‌ها", "Download all schedules", "تنزيل جميع الجداول")} ({fa(state.scenarios.length)})
         </button>
-        <button className="secondary" onClick={() => input.current?.click()}>
+        <button className="secondary" disabled={reading} onClick={() => input.current?.click()}>
           {t("ورود از فایل")}
         </button>
         <input
           ref={input}
           type="file"
           accept="application/json,.json"
+          disabled={reading}
           hidden
           aria-label={t("فایل برنامه‌ها")}
           onChange={(e) => {
@@ -50,6 +58,7 @@ export function Backup({ state, dispatch }: { state: AppState; dispatch: (a: Act
           }}
         />
       </div>
+      {reading && <ScheduleLoader>{tr("در حال خواندن برنامه‌ها از فایل پشتیبان…", "Reading schedules from backup…", "جارٍ قراءة الجداول من ملف النسخة الاحتياطية…")}</ScheduleLoader>}
       {message && (
         <p className={message.ok ? "small" : "small bad-text"} role="status">
           {message.text}

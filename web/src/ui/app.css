@@ -168,7 +168,28 @@ a { color: var(--accent); }
 .entry-copy p { color: var(--muted); }
 .entry-copy button { margin-block-start: 24px; padding: 10px 26px; }
 .splash { min-height: 100vh; display: grid; gap: 12px; place-content: center; justify-items: center; }
-.splash progress { accent-color: var(--accent); }
+.schedule-loader { display: grid; justify-items: center; gap: .65rem; padding: 1rem; color: var(--muted); text-align: center; }
+.loader-board {
+  direction: ltr; position: relative; box-sizing: content-box;
+  width: 112px; height: 60px; border: 1px solid var(--border); border-top: 6px solid var(--accent);
+  border-radius: 6px; overflow: hidden; background-color: var(--card);
+  background-image: linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 28px 20px;
+}
+.loader-board i { position: absolute; left: 3px; top: 3px; width: 22px; height: 14px; border-radius: 3px; background: var(--accent); }
+.loader-board i:nth-child(2) { left: 59px; top: 23px; background: #c98443; }
+.loader-board i:nth-child(3) { left: 31px; top: 43px; background: #6997c6; }
+@media (prefers-reduced-motion: no-preference) {
+  .loader-board i { animation: move-lesson 2s ease-in-out infinite; }
+  .loader-board i:nth-child(1) { --dx: 56px; --dy: 20px; }
+  .loader-board i:nth-child(2) { --dx: -28px; --dy: 20px; }
+  .loader-board i:nth-child(3) { --dx: -28px; --dy: -40px; }
+  @keyframes move-lesson {
+    0%, 12%, 100% { transform: translate(0, 0); }
+    42%, 63% { transform: translate(var(--dx), var(--dy)); }
+  }
+}
 .week-scroll { overflow-x: auto; padding-block: 8px; }
 .week { min-width: 650px; }
 .week-head span { font-weight: 700; padding-block: 6px; }

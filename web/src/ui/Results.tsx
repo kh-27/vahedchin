@@ -1,3 +1,4 @@
+import { ScheduleLoader } from "./ScheduleLoader";
 import { t, tr } from "../lib/i18n";
 /** FR-30..FR-34: generated combinations, best first, with each preference's share. */
 
@@ -62,7 +63,7 @@ export function Results({
   if (gen.status === "running") {
     return (
       <section className="card stack" aria-busy="true">
-        <p>{tr("در حال ساختن ترکیب‌ها…", "Generating schedules…", "جارٍ إنشاء الجداول…")}</p>
+        <ScheduleLoader>{tr("در حال ساختن ترکیب‌ها…", "Generating schedules…", "جارٍ إنشاء الجداول…")}</ScheduleLoader>
         <button className="secondary" onClick={onCancel}>
           {t("لغو")}
         </button>

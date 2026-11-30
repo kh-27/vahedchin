@@ -1,3 +1,4 @@
+import { ScheduleLoader } from "./ScheduleLoader";
 import { t, tr } from "../lib/i18n";
 /** FR-42: hand-made schedule with live warnings; FR-21, FR-22 per course; FR-40, FR-41 views. */
 
@@ -110,6 +111,7 @@ export function Plan({
             {t("دانلود تصویر (PNG)")}
           </button>
         </div>
+        {saving && <ScheduleLoader>{tr("در حال آماده‌سازی تصویر برنامه…", "Preparing the schedule image…", "جارٍ تجهيز صورة الجدول…")}</ScheduleLoader>}
         <WeekGrid groups={allGroups} colorOf={colorOf} />
         {singleDate.length > 0 && (
           <div className="small">

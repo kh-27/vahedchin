@@ -1,3 +1,4 @@
+import { ScheduleLoader } from "./ScheduleLoader";
 import { setLanguage, t, tr, type Language } from "../lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { active, generateInput, initialState, manualEventGroup, pickProblems, reducer, type AppState } from "../app/scenario";
@@ -56,13 +57,13 @@ export function App() {
     </select>
   </div>;
   if (firstLoad && term.status === "loading") return (
-    <main className="intro splash" role="status">
+    <main className="intro splash">
       <span className="seal" aria-hidden="true">و</span>
-      <h1>{t("واحدچین")}</h1><progress aria-label={t("در حال دریافت داده ارائه دروس…")} />
-      <p>{t("در حال دریافت داده ارائه دروس…")}</p>
+      <h1>{t("واحدچین")}</h1>
+      <ScheduleLoader>{t("در حال دریافت داده ارائه دروس…")}</ScheduleLoader>
     </main>
   );
-  if (term.status === "loading") return <Shell>{t("در حال دریافت داده ارائه دروس…")}</Shell>;
+  if (term.status === "loading") return <Shell><ScheduleLoader>{t("در حال دریافت داده ارائه دروس…")}</ScheduleLoader></Shell>;
   if (term.status === "error") return <Shell>{tr("داده دریافت نشد:", "Could not load data:", "تعذر تحميل البيانات:")} {term.message}</Shell>;
   if (!entered) return (
     <main className="entry app">
@@ -88,7 +89,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <header className="top">
         <h1>{t("واحدچین")}</h1>
       </header>
-      <p className="card">{children}</p>
+      <div className="card">{children}</div>
     </main>
   );
 }
@@ -148,7 +149,7 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
   );
   const problems = useMemo(() => pickProblems(scenario, index.byCode), [scenario, index]);
 
-  if (!loaded) return <Shell>{tr("در حال بازیابی برنامه…", "Restoring your schedule…", "جارٍ استعادة جدولك…")}</Shell>;
+  if (!loaded) return <Shell><ScheduleLoader>{tr("در حال بازیابی برنامه…", "Restoring your schedule…", "جارٍ استعادة جدولك…")}</ScheduleLoader></Shell>;
 
   const run = () => {
     running.current?.cancel();
