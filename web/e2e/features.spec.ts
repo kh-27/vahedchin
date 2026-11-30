@@ -19,7 +19,8 @@ test("manual activities persist and settings expose final semester and instructo
 
 test("directory displays sourced contacts", async ({ page }) => {
   await open(page);
-  await tab(page, /۱۱۸/).click();
+  await expect(tab(page, /۱۱۸/)).toHaveCount(0);
+  await page.locator(".directory-access > summary").click();
   await expect(page.getByRole("heading", { name: "دفتر تلفن ۱۱۸ دانشگاه" })).toBeVisible();
   await expect(page.locator("article.card").first()).toBeVisible();
 });

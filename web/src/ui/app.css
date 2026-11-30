@@ -299,3 +299,11 @@ input[type="search"]:focus, input[type="text"]:focus, select:focus {
 .report-preview li { padding-block: .3rem; border-bottom: 1px solid var(--border); }
 .report-text-fallback summary { cursor: pointer; color: var(--accent); font-size: .85rem; }
 .report-text-fallback textarea { font: inherit; padding: .6rem; background: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: .5rem; width: 100%; resize: vertical; }
+
+.directory-access { margin-block-start: 24px; font-size: .85rem; }
+.directory-access > summary { cursor: pointer; color: var(--muted); width: fit-content; margin-inline: auto; padding: .4rem .75rem; border: 1px solid var(--border); border-radius: .6rem; }
+.directory-access[open] > summary { margin-block-end: .75rem; color: var(--accent); }
+.directory-compact { max-width: 800px; margin-inline: auto; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.directory-compact h2 { font-size: 1rem; }
+.directory-results { max-height: 360px; overflow-y: auto; overscroll-behavior: contain; margin-block-start: .75rem; }
+.directory-results .card { padding: .6rem .75rem; margin-bottom: .4rem; box-shadow: none; border-radius: .5rem; }

@@ -15,13 +15,12 @@ import { Plan } from "./Plan";
 import { Results, type GenState } from "./Results";
 import { Settings } from "./Settings";
 
-type Tab = "courses" | "plan" | "results" | "settings" | "directory";
+type Tab = "courses" | "plan" | "results" | "settings";
 const TABS: { id: Tab; label: string }[] = [
   { id: "courses", label: "دروس" },
   { id: "plan", label: "برنامه" },
   { id: "results", label: "چیدن خودکار" },
   { id: "settings", label: "تنظیمات" },
-  { id: "directory", label: "۱۱۸" },
 ];
 
 export function App() {
@@ -116,8 +115,12 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
   const [state, dispatch] = useReducer(reducer, data.term, initialState);
   const [loaded, setLoaded] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>(() => remembered<Tab>("tab", "courses"));
+  const [tab, setTab] = useState<Tab>(() => {
+    const saved = remembered<string>("tab", "courses");
+    return TABS.find(item => item.id === saved)?.id ?? "courses";
+  });
   const [place, setPlace] = useState(() => remembered<{ faculty: string; department: number | null }>("place", { faculty: "", department: null }));
+  const [directoryOpen, setDirectoryOpen] = useState(false);
   const [gen, setGen] = useState<GenState>({ status: "idle" });
   const running = useRef<Running | null>(null);
 
@@ -254,7 +257,6 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
           }}
         />
       )}
-      {tab === "directory" && <Directory118 />}
       {tab === "settings" && (
         <>
           <Settings key={scenario.id} settings={scenario.settings} dispatch={dispatch} teachers={[...new Set(data.groups.map((g) => g.teacher).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fa"))} />
@@ -270,6 +272,10 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
           </button>
         </div>
       )}
+      <details className="directory-access" onToggle={e => setDirectoryOpen(e.currentTarget.open)}>
+        <summary>{tr("دفتر تلفن ۱۱۸ دانشگاه", "University directory 118", "دليل الجامعة ١١٨")}</summary>
+        {directoryOpen && <Directory118 />}
+      </details>
       <footer className="small muted foot">
         {t("برنامه‌های شما فقط در همین مرورگر ذخیره می‌شود و به هیچ سروری فرستاده نمی‌شود. منبع داده: گزارش ۱۱۰ گلستان دانشگاه سمنان.")}
       </footer>
