@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useScheduleFlip } from "./motion";
+import { useState, useRef } from "react";
 import { t, tr } from "../lib/i18n";
 /** FR-40: weekly table with continuous hours, a color per course and odd/even marks. */
 
 import { DAY_NAMES } from "../core/time";
-import type { Group } from "../core/types";
+import type { Day, Group } from "../core/types";
 import { weekLabel } from "../lib/labels";
 import { fa } from "../lib/text";
 import { weekLayout } from "./weekLayout";
@@ -16,6 +17,10 @@ export function courseColor(index: number): string {
 
 export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (course: string) => number }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [dayView, setDayView] = useState(false);
+  const [day, setDay] = useState<Day>(0);
+  const gridRef = useRef<HTMLDivElement>(null);
+  useScheduleFlip(gridRef, groups.map(g => g.code + JSON.stringify(g.sessions)).join("|"));
   const layout = weekLayout(groups);
   if (!layout) return <p className="muted">{t("هنوز کلاسی در این برنامه نیست.")}</p>;
   const { days, t0, t1, blocks } = layout;
@@ -32,7 +37,22 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
 
 
   return (
-    <div className="week-view"><div className="week-scroll" tabIndex={0} role="region" aria-label={t("جدول هفتگی")}>
+    <div className={`week-view ${dayView ? "show-day-view" : ""}`} ref={gridRef}>
+    <div className="mobile-week-tools" aria-label={tr("نمای جدول", "Timetable view", "عرض الجدول")}>
+      <button aria-pressed={!dayView} onClick={() => setDayView(false)}>{tr("کل هفته", "Week", "الأسبوع")}</button>
+      <button aria-pressed={dayView} onClick={() => setDayView(true)}>{tr("روزانه", "Day", "يومي")}</button>
+    </div>
+    {dayView && <div className="mobile-day-agenda">
+      <div className="agenda-days">{days.map(d => <button key={d} aria-pressed={day === d} onClick={() => setDay(d)}>{t(DAY_NAMES[d]!)}</button>)}</div>
+      {blocks.filter(b => b.day === day).map(b => <button className={`agenda-class ${b.conflict ? "agenda-conflict" : ""}`} key={keyOf(b)} onClick={() => setSelected(keyOf(b))}>
+        <bdi>{fa(b.session.start)}–{fa(b.session.end)}</bdi>
+        <strong>{fa(b.group.name)}</strong>
+        <span>{b.group.teacher} {b.session.place && "· " + b.session.place}</span>
+        {b.conflict && <small>{tr("تداخل کلاس", "Class overlap", "تعارض محاضرة")}</small>}
+      </button>)}
+      {!blocks.some(b => b.day === day) && <p className="muted small">{tr("در این روز کلاسی نیست.", "No classes on this day.", "لا توجد محاضرات في هذا اليوم.")}</p>}
+    </div>}
+    <div className="week-scroll" tabIndex={0} role="region" aria-label={t("جدول هفتگی")}>
     <div className="week" role="table" aria-label={t("جدول هفتگی")}>
       <div className="week-head" role="row" style={{ gridTemplateColumns: columns }}>
         <span />
@@ -58,6 +78,7 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
                 const extra = weekLabel(b.session);
                 return (
                   <button
+                    data-flip-id={keyOf(b)}
                     type="button"
                     aria-label={describe(b)}
                     aria-pressed={selected === keyOf(b)}

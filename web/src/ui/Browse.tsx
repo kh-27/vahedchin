@@ -1,8 +1,12 @@
 import { ScheduleLoader } from "./ScheduleLoader";
+import { createPortal } from "react-dom";
+import { GroupDragHandle, type DragPosition } from "./GroupDragHandle";
+import { WeekGrid } from "./WeekGrid";
+import { findConflicts } from "../core/conflict";
 import { t, tr } from "../lib/i18n";
 /** FR-47 department browsing, FR-48 search across all courses, FR-49 group details, FR-26 gender. */
 
-import { useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { sessionsConflict } from "../core/conflict";
 import { manualEventGroup } from "../app/scenario";
 import { codesFromText } from "../lib/reportCodes";
@@ -33,6 +37,9 @@ export function Browse({
   onGenerate: () => void;
   onPlace: (faculty: string, department: number | null) => void;
 }) {
+  const [drag, setDrag] = useState<DragPosition | null>(null);
+  const [dragNotice, setDragNotice] = useState("");
+  const [mobileBoard, setMobileBoard] = useState(false);
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [reportMessage, setReportMessage] = useState("");
@@ -56,8 +63,29 @@ export function Browse({
       : tr("هیچ گروهی با داده ترم فعلی تطبیق نداشت؛ کدها و ترم گزارش را بررسی کنید.", "No groups match this semester; check the codes and semester.", "لا توجد مجموعات مطابقة؛ تحقق من الرموز والفصل."));
   };
 
+  const pickedGroups = Object.values(scenario.picks).flatMap(code => index.byCode.get(code) ?? []);
+  const dragging = drag ? index.byCode.get(drag.code) : null;
+  const previewGroups = [...pickedGroups.filter(g => !dragging || g.course !== dragging.course),
+    ...(dragging ? [dragging] : []), ...scenario.manualEvents.map(manualEventGroup)];
+  const previewReport = findConflicts(previewGroups);
+  const pickedUnits = pickedGroups.reduce((sum, group) => sum + group.units, 0);
+  const selectedUnits = scenario.courses.reduce((sum, course) => sum + (index.courses.get(course.course)?.units ?? 0), 0);
+  const dropGroup = useCallback((code: string) => {
+    const group = index.byCode.get(code);
+    if (!group) return;
+    const others = [...Object.values(scenario.picks).flatMap(code => index.byCode.get(code) ?? []).filter(g => g.course !== group.course), ...scenario.manualEvents.map(manualEventGroup)];
+    const conflict = others.some(other => group.sessions.some(a => other.sessions.some(b => sessionsConflict(a, b))));
+    if (conflict && !scenario.settings.allowClassConflicts) {
+      setDragNotice(tr("این گروه تداخل کلاس دارد؛ برای مجازکردن، گزینهٔ ترم آخر را فعال کنید.", "Class overlap. Enable final-semester mode to allow it.", "هناك تعارض. فعّل خيار الفصل الأخير للسماح به."));
+      return;
+    }
+    dispatch({ type: "pick", course: group.course, group });
+    setDragNotice(tr("گروه به برنامه اضافه شد.", "Group added to your plan.", "أُضيفت المجموعة إلى جدولك."));
+  }, [index, scenario, dispatch]);
+
   return (
-    <section>
+    <section className="course-workspace">
+      <div className="course-library">
       <div className="card stack">
         <label className="field">
           <span>{t("جست‌وجو در همه دروس (نام، کد یا استاد)")}</span>
@@ -151,12 +179,12 @@ export function Browse({
       {!found && !reportCodes && department === null && <p className="muted">{t("دانشکده و گروه آموزشی را انتخاب کنید، یا جست‌وجو کنید.")}</p>}
 
       <div className="card row wrap between gap">
-        <span>{tr("درس‌های انتخاب‌شده", "Selected courses", "المقررات المختارة")}: {fa(scenario.courses.length)}</span>
+        <span>{tr("درس‌های انتخاب‌شده", "Selected courses", "المقررات المختارة")}: {fa(scenario.courses.length)} · {faNumber(selectedUnits)} {tr("واحد", "credits", "وحدات")}</span>
         <button className="primary" disabled={scenario.courses.length === 0 || reading} onClick={onGenerate}>{t("چیدن خودکار")}</button>
       </div>
       <ul className="plain courses">
         {list.slice(0, shown).map((c) => (
-          <CourseCard key={c.course} c={c} index={index} scenario={scenario} dispatch={dispatch} showFaculty={found !== null} />
+          <CourseCard key={c.course} c={c} index={index} scenario={scenario} dispatch={dispatch} showFaculty={found !== null} onDrag={setDrag} onDrop={dropGroup} />
         ))}
       </ul>
       {list.length > shown && (
@@ -164,22 +192,42 @@ export function Browse({
           {tr("نمایش", "Show", "عرض")} {fa(Math.min(PAGE, list.length - shown))} {tr("درس دیگر", "more courses", "مقررات أخرى")}
         </button>
       )}
+      </div>
+      <aside id="course-timetable-preview" className={`browse-board ${mobileBoard ? "mobile-board-open" : ""} ${drag ? "is-dragging" : ""} ${drag?.over ? "drop-hover" : ""}`} data-schedule-drop="">
+        <div className="board-heading"><div><span className="eyebrow">{tr("پیش‌نمایش زنده", "Live preview", "معاينة مباشرة")}</span><h2>{t("جدول هفتگی")}</h2></div>
+          <span className="credit-total">{faNumber(pickedUnits)} <small>{tr("واحد", "credits", "وحدات")}</small></span></div>
+        <p className="board-hint">{tr("گروه را با دستگیرهٔ «بکش» به این جدول بیاور.", "Use the Drag handle to bring a group here.", "استخدم مقبض السحب لإضافة مجموعة هنا.")}</p>
+        <WeekGrid groups={previewGroups} colorOf={course => Math.max(0, scenario.courses.findIndex(c => c.course === course))} />
+        {previewReport.conflicts.length > 0 && <p className="conflict-banner" role="status">{tr("تداخل در برنامه", "Schedule conflict", "تعارض في الجدول")} · {fa(previewReport.conflicts.length)}</p>}
+        <div className="board-selected">{pickedGroups.map(group => <div key={group.code}><span>{group.name}</span><button className="link" aria-label={tr(`برداشتن ${group.name}`, `Remove ${group.name}`, `إزالة ${group.name}`)} onClick={() => dispatch({ type: "pick", course: group.course, group: null })}>×</button></div>)}</div>
+        {dragNotice && <p className="small" role="status">{dragNotice}</p>}
+      </aside>
+      {dragNotice && !mobileBoard && <p className="mobile-drag-notice" role="status">{dragNotice}</p>}
+      <button className="mobile-board-toggle" aria-controls="course-timetable-preview" aria-expanded={mobileBoard} onClick={() => setMobileBoard(!mobileBoard)}>{mobileBoard ? tr("بازگشت به درس‌ها", "Back to courses", "العودة للمقررات") : tr("نمایش جدول", "Show timetable", "عرض الجدول")} · {faNumber(pickedUnits)} {tr("واحد", "credits", "وحدات")}</button>
+      {drag && createPortal(<>
+        <div className="drag-ghost" style={{ left: drag.x + 14, top: drag.y - 20 }}>{dragging?.name}</div>
+        <div className={`mobile-drop-target ${drag.over ? "drop-hover" : ""}`} data-schedule-drop="">{tr("برای افزودن اینجا رها کن", "Drop here to add", "أفلت هنا للإضافة")}</div>
+      </>, document.body)}
     </section>
   );
 }
 
-function CourseCard({
+const CourseCard = memo(function CourseCard({
   c,
   index,
   scenario,
   dispatch,
   showFaculty,
+  onDrag,
+  onDrop,
 }: {
   c: CourseInfo;
   index: TermIndex;
   scenario: Scenario;
   dispatch: (a: Action) => void;
   showFaculty: boolean;
+  onDrag: (position: DragPosition | null) => void;
+  onDrop: (code: string) => void;
 }) {
   const faculties = [...new Set(c.departments.map((d) => index.data.departments[d]!.faculty))].join("، ");
   const [open, setOpen] = useState(false);
@@ -227,7 +275,8 @@ function CourseCard({
           {groups.map((g) => (
             <li key={g.code} className={picked === g.code ? "picked" : ""}>
               <GroupDetails g={g} reportDate={index.data.reportDate} />
-              <div className="row gap">
+              <div className="row gap group-actions">
+                <GroupDragHandle code={g.code} disabled={picked === g.code} onMove={onDrag} onDrop={onDrop} />
                 <button
                   className={picked === g.code ? "secondary small-btn" : "small-btn"}
                   disabled={picked !== g.code && !scenario.settings.allowClassConflicts && classClash(g)}
@@ -245,7 +294,7 @@ function CourseCard({
       )}
     </li>
   );
-}
+});
 
 function reportError(error: unknown) {
   switch (error instanceof Error && error.message) {

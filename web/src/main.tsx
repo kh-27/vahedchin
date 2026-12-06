@@ -1,7 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./ui/App";
+import "@fontsource/vazirmatn/arabic-400.css";
+import "@fontsource/vazirmatn/arabic-600.css";
+import "@fontsource/vazirmatn/arabic-800.css";
 import "./ui/app.css";
+import "./ui/redesign.css";
 
 // FR-51, FR-53: installable and usable offline after the first visit.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

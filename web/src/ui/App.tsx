@@ -1,3 +1,5 @@
+import { Landing } from "./Landing";
+import { useSectionMotion } from "./motion";
 import { ScheduleLoader } from "./ScheduleLoader";
 import { setLanguage, t, tr, type Language } from "../lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
@@ -64,22 +66,8 @@ export function App() {
   );
   if (term.status === "loading") return <Shell><ScheduleLoader>{t("در حال دریافت داده ارائه دروس…")}</ScheduleLoader></Shell>;
   if (term.status === "error") return <Shell>{tr("داده دریافت نشد:", "Could not load data:", "تعذر تحميل البيانات:")} {term.message}</Shell>;
-  if (!entered) return (
-    <main className="entry app">
-      {controls}
-      <section className="entry-card">
-        <div className="entry-cover" aria-hidden="true"><span className="seal">و</span><div className="calendar-art"><i/><i/><i/><i/></div></div>
-        <div className="entry-copy"><p>{tr("دانشگاه سمنان", "Semnan University", "جامعة سمنان")}</p>
-          <h1>{t("واحدچین")}</h1>
-          <p>{tr("درس‌هایت را انتخاب کن و برنامهٔ هفتگی و امتحان‌هایت را کنار هم ببین.", "Choose your courses and see your weekly timetable and exams together.", "اختر مقرراتك واعرض جدولك الأسبوعي وامتحاناتك معاً.")}</p>
-          <button className="primary" onClick={() => { remember("entered", true); setEntered(true); }}>
-            {tr("ورود به برنامه", "Open planner", "الدخول إلى المخطط")}
-          </button>
-        </div>
-      </section>
-    </main>
-  );
-  return <Ready index={term.index} controls={controls} />;
+  if (!entered) return <Landing key={language} controls={controls} onEnter={() => { remember("entered", true); setEntered(true); }} />;
+  return <Ready index={term.index} controls={<>{controls}<button className="link home-link" onClick={() => { remember("entered", false); setEntered(false); }}>{tr("معرفی واحدچین", "About Vahedchin", "عن واحدچین")}</button></>} />;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -111,6 +99,7 @@ function remember(key: string, value: unknown) {
 }
 
 function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNode }) {
+  const viewRef = useRef<HTMLDivElement>(null);
   const data = index.data;
   const [state, dispatch] = useReducer(reducer, data.term, initialState);
   const [loaded, setLoaded] = useState(false);
@@ -119,6 +108,7 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
     const saved = remembered<string>("tab", "courses");
     return TABS.find(item => item.id === saved)?.id ?? "courses";
   });
+  useSectionMotion(viewRef, tab);
   const [place, setPlace] = useState(() => remembered<{ faculty: string; department: number | null }>("place", { faculty: "", department: null }));
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const [gen, setGen] = useState<GenState>({ status: "idle" });
@@ -178,8 +168,8 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
           <div className="brand"><span className="brand-mark" aria-hidden="true">و</span><div><h1>{t("واحدچین")}</h1><span>{tr("دانشگاه سمنان", "Semnan University", "جامعة سمنان")}</span></div></div>
           <div className="row wrap gap">{controls}<ScenarioBar state={state} dispatch={dispatch} term={data.term} /></div>
         </div>
-        <div className="hero">
-          <div><h2>{tr("میز انتخاب واحد", "Semester planner", "تخطيط الفصل الدراسي")}</h2>
+        <div className="hero dashboard-intro">
+          <div><span className="eyebrow">{tr("هفته را از نو بچین", "Make room for your week", "رتّب أسبوعك من جديد")}</span><h2>{tr("میز انتخاب واحد", "Semester planner", "تخطيط الفصل الدراسي")}</h2>
             <p>{tr("برنامهٔ فعال", "Current schedule", "الجدول الحالي")} · {scenario.name}</p></div>
           <div className="term-panel"><span>{t("نیمسال جاری")}</span><strong>{fa(data.termTitle)}</strong><small>{t("داده گلستان:")} {faReportTime(data.reportDate, data.reportTime)}</small></div>
         </div>
@@ -230,6 +220,7 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
         ))}
       </nav>
 
+      <div className="workspace-view" ref={viewRef}>
       {tab === "courses" && (
         <Browse
           index={index}
@@ -263,6 +254,8 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
           <Backup state={state} dispatch={dispatch} />
         </>
       )}
+
+      </div>
 
       {install && (
         <div className="card row between wrap gap">

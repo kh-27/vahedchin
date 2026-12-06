@@ -48,8 +48,8 @@ export function Plan({
 
 
   return (
-    <section className="stack">
-      <div className="card stack">
+    <section className="stack plan-workspace">
+      <div className="card stack plan-courses">
         <div className="row between wrap gap">
           <h2>{t("دروس این برنامه")}</h2>
           <button className="primary" onClick={onGenerate}>
