@@ -50,6 +50,11 @@ export function Browse({
   const [drag, setDrag] = useState<DragPosition | null>(null);
   const [dragNotice, setDragNotice] = useState("");
   useEffect(() => { if (scheduleRevision > 0) setMobileBoard(true); }, [scheduleRevision, setMobileBoard]);
+  useEffect(() => {
+    if (!mobileBoard || !window.matchMedia("(max-width: 760px)").matches) return;
+    const frame = requestAnimationFrame(() => document.getElementById("course-timetable-preview")?.scrollIntoView({ block: "start", behavior: "instant" }));
+    return () => cancelAnimationFrame(frame);
+  }, [mobileBoard]);
   useEffect(() => { if (Object.keys(scenario.picks).length === 0) setDragNotice(""); }, [scenario.picks, scenario.id]);
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);

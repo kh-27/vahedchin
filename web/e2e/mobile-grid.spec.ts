@@ -11,6 +11,10 @@ test("weekly grid fits phone width and opens class details",async({page},info)=>
    expect(size.width).toBeLessThan(size.screen);
    expect(size.scroll).toBeLessThanOrEqual(size.client+1);
    expect(size.height).toBeLessThan(500);
+   await expect.poll(() => week.evaluate(el => {
+     const bounds=el.getBoundingClientRect();
+     return bounds.top>=0 && bounds.bottom<=innerHeight-65;
+   })).toBe(true);
  }
  await week.locator(".block").first().click();
  await expect(page.locator(".browse-board .week-selection")).toBeVisible();
