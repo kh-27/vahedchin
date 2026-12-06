@@ -14,21 +14,18 @@ import { conflictText, groupTitle, sessionLabel, timesSummary, warningText } fro
 import { fa, faNumber, faReportTime } from "../lib/text";
 import { download, schedulePng } from "./exportPng";
 import { ExamList } from "./ExamList";
-import { WeekGrid } from "./WeekGrid";
 
 export function Plan({
   index,
   scenario,
   dispatch,
   colorOf,
-  onGenerate,
   onBrowse,
 }: {
   index: TermIndex;
   scenario: Scenario;
   dispatch: (a: Action) => void;
   colorOf: (course: string) => number;
-  onGenerate: () => void;
   onBrowse: () => void;
 }) {
   const set = scenario.settings;
@@ -41,7 +38,8 @@ export function Plan({
     () => findConflicts(allGroups, { minExamGapDays: set.minExamGapDays, blocks: set.blocks }),
     [allGroups, set.minExamGapDays, set.blocks],
   );
-  const limits = unitLimits({ gpa: set.gpa, standing: set.standing, manualMin: set.manualMin, manualMax: set.manualMax });
+  let limits: ReturnType<typeof unitLimits> | null = null;
+  try { limits = unitLimits({ gpa: set.gpa, standing: set.standing, manualMin: set.manualMin, manualMax: set.manualMax }); } catch { /* Settings shows the invalid range; keep the existing timetable usable. */ }
   const units = picked.reduce((t, g) => t + g.units, 0);
   const [saving, setSaving] = useState(false);
   const singleDate = picked.flatMap((g) => g.sessions.filter((s) => s.day === null).map((s) => ({ g, s })));
@@ -52,9 +50,6 @@ export function Plan({
       <div className="card stack plan-courses">
         <div className="row between wrap gap">
           <h2>{t("دروس این برنامه")}</h2>
-          <button className="primary" onClick={onGenerate}>
-            {t("چیدن خودکار")}
-          </button>
         </div>
         {scenario.courses.length === 0 && <p>{t("هنوز درسی به این برنامه اضافه نکرده‌اید.")} <button className="link" onClick={onBrowse}>{t("رفتن به فهرست دروس")}</button></p>}
         <ul className="plain stack">
@@ -78,17 +73,17 @@ export function Plan({
             );
           })}
         </ul>
-        <p className={unitsAllowed(units, limits) ? "small" : "small bad-text"}>
-          {tr("جمع واحدهای جدول", "Total credits", "إجمالي الوحدات")}: {faNumber(units)} ({tr("مجاز", "allowed", "المسموح")}: {fa(limits.min)}–{fa(limits.max)})
+        <p className={limits && unitsAllowed(units, limits) ? "small" : "small bad-text"}>
+          {tr("جمع واحدهای جدول", "Total credits", "إجمالي الوحدات")}: {faNumber(units)} ({limits ? `${tr("مجاز", "allowed", "المسموح")}: ${fa(limits.min)}–${fa(limits.max)}` : t("مقادیر واحد نامعتبر است.")})
         </p>
       </div>
 
       <ManualEvents scenario={scenario} dispatch={dispatch} />
       <Warnings report={report} />
 
-      <div className="card">
+      <div className="card plan-calendar">
         <div className="row between wrap gap">
-          <h2>{t("جدول هفتگی")}</h2>
+          <h2>{tr("خروجی برنامه", "Schedule export", "تصدير الجدول")}</h2>
           <button
             className="secondary small-btn"
             disabled={allGroups.length === 0 || saving}
@@ -112,7 +107,6 @@ export function Plan({
           </button>
         </div>
         {saving && <ScheduleLoader>{tr("در حال آماده‌سازی تصویر برنامه…", "Preparing the schedule image…", "جارٍ تجهيز صورة الجدول…")}</ScheduleLoader>}
-        <WeekGrid groups={allGroups} colorOf={colorOf} />
         {singleDate.length > 0 && (
           <div className="small">
             <h3>{t("جلسه‌های تک‌تاریخی (در تداخل هفتگی حساب نمی‌شوند)")}</h3>

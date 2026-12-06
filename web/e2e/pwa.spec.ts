@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { addFirstCourse, arrange, open, tab } from "./helpers";
+import { addFirstCourse, arrange, open, openView } from "./helpers";
 
 /** Waits until the service worker is active and the term data is in its cache. */
 async function waitForOfflineReady(page: Page) {
@@ -43,7 +43,7 @@ test("a new worker takes over with the planner open and retains the saved plan",
   await page.evaluate(() => navigator.serviceWorker.register("./sw.js?upgrade-test").then(() => undefined));
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toContain("?upgrade-test");
   await page.reload();
-  await tab(page, /برنامه/).click();
+  await openView(page, /برنامه/);
   await expect(page.locator(".course-row strong")).toHaveText(name);
 });
 
@@ -55,9 +55,9 @@ test("FR-53: after the first visit the app, the data and planning work offline",
   await expect(page.getByText("داده گلستان:")).toBeVisible();
   await expect(page.getByText(/آفلاین هستید/)).toBeVisible();
   await addFirstCourse(page);
-  await tab(page, /تنظیمات/).click();
+  await openView(page, /تنظیمات/);
   await page.getByLabel("کف دستی").fill("0");
-  await tab(page, /برنامه/).click();
+  await openView(page, /برنامه/);
   await arrange(page).click();
   await expect(page.getByText(/ترکیب معتبر/)).toBeVisible();
 });
@@ -65,7 +65,7 @@ test("FR-53: after the first visit the app, the data and planning work offline",
 test("FR-45: the week and exams download as a PNG", async ({ page }) => {
   await open(page);
   await addFirstCourse(page);
-  await tab(page, /برنامه/).click();
+  await openView(page, /برنامه/);
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "دانلود تصویر (PNG)" }).click()]);
   expect(file.suggestedFilename()).toMatch(/^vahedchin-\d{4}-.+\.png$/);
   const bytes = readFileSync((await file.path())!);
@@ -77,7 +77,7 @@ test("FR-45: the week and exams download as a PNG", async ({ page }) => {
 test("FR-07: scenarios move to another browser through a JSON file", async ({ page, browser }) => {
   await open(page);
   const name = await addFirstCourse(page);
-  await tab(page, /تنظیمات/).click();
+  await openView(page, /تنظیمات/);
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /دانلود همه برنامه‌ها/ }).click()]);
   const path = (await file.path())!;
   const json = JSON.parse(readFileSync(path, "utf-8"));
@@ -87,14 +87,14 @@ test("FR-07: scenarios move to another browser through a JSON file", async ({ pa
   const other = await browser.newContext({ baseURL: "http://localhost:4173/vahedchin/", locale: "fa-IR" });
   const page2 = await other.newPage();
   await open(page2);
-  await tab(page2, /تنظیمات/).click();
+  await openView(page2, /تنظیمات/);
   await page2.getByLabel("فایل برنامه‌ها").setInputFiles(path);
   await expect(page2.getByText("۱ برنامه اضافه شد.")).toBeVisible();
-  await tab(page2, /برنامه/).click();
+  await openView(page2, /برنامه/);
   await expect(page2.locator(".course-row strong")).toHaveText(name);
   await expect(page2.getByLabel("برنامه", { exact: true })).toHaveValue(/.+/);
 
-  await tab(page2, /تنظیمات/).click();
+  await openView(page2, /تنظیمات/);
   await page2.getByLabel("فایل برنامه‌ها").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from('{"app":"other"}') });
   await expect(page2.getByText("این فایل خروجی واحدچین نیست.")).toBeVisible();
   await other.close();

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { revealTimetable } from "./helpers";
 
 test("first visit, theme contrast and quick add by course code", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "dark" });
@@ -21,8 +22,8 @@ test("first visit, theme contrast and quick add by course code", async ({ page }
   await expect(page.getByText("در برنامهٔ شماست")).toBeVisible();
   await page.locator(".course-title").click();
   await page.getByRole("button", { name: "گذاشتن در جدول" }).first().click();
-  await page.locator("nav").getByRole("button", { name: /برنامه/ }).click();
-  const block = page.locator(".week .block").first();
+  await revealTimetable(page);
+  const block = page.locator(".browse-board .week .block").first();
   for (const theme of ["dark", "light"]) {
     if (theme === "light") await page.getByRole("button", { name: /حالت روشن/ }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
@@ -38,9 +39,10 @@ test("first visit, theme contrast and quick add by course code", async ({ page }
       return (Math.max(a,b) + .05) / (Math.min(a,b) + .05);
     });
     expect(contrast).toBeGreaterThan(4.5);
-    await page.locator(".week-scroll").screenshot({ path: testInfo.outputPath(theme + ".png") });
+    await page.locator(".browse-board .week-scroll").screenshot({ path: testInfo.outputPath(theme + ".png") });
   }
   await page.reload();
+  await revealTimetable(page);
   await expect(block).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.locator(".entry, .splash")).toHaveCount(0);

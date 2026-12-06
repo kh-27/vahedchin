@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { open, tab } from "./helpers";
+import { open, openView } from "./helpers";
 
 test.use({ serviceWorkers: "block" });
 
@@ -18,7 +18,8 @@ async function setupCourses(page: Page) {
 
 async function showGroup(page: Page, code: string) {
   await page.getByRole("searchbox").fill(code);
-  await page.locator(".course-title").click();
+  const title = page.locator(".course-title");
+  if (await title.getAttribute("aria-expanded") !== "true") await title.click();
   return page.getByRole("button", { name: "کشیدن گروه به جدول" });
 }
 
@@ -68,9 +69,9 @@ test("redesign drag/drop, adjacency, overlap preview and mobile touch", async ({
   await expect(page.locator(".browse-board")).toContainText("این گروه تداخل کلاس دارد");
   await page.screenshot({ path: info.outputPath("dashboard.png"), fullPage: true });
   if (touch) await page.locator(".mobile-board-toggle").click();
-  await tab(page, /تنظیمات/).click();
+  await openView(page, /تنظیمات/);
   await page.getByLabel("اجازه تداخل کلاس‌ها در چیدمان خودکار").check();
-  await tab(page, /دروس/).click();
+  await openView(page, /دروس/);
   await (await moveGroup("9000003"))();
   await expect(page.locator(".board-selected")).toContainText("درس متداخل");
   await page.reload();

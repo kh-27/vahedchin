@@ -6,7 +6,7 @@ import { findConflicts } from "../core/conflict";
 import { t, tr } from "../lib/i18n";
 /** FR-47 department browsing, FR-48 search across all courses, FR-49 group details, FR-26 gender. */
 
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { sessionsConflict } from "../core/conflict";
 import { manualEventGroup } from "../app/scenario";
 import { codesFromText } from "../lib/reportCodes";
@@ -28,6 +28,11 @@ export function Browse({
   department,
   onPlace,
   onGenerate,
+  generating,
+  scheduleRevision,
+  generationApplied,
+  mobileBoard,
+  onMobileBoardChange: setMobileBoard,
 }: {
   index: TermIndex;
   scenario: Scenario;
@@ -35,11 +40,17 @@ export function Browse({
   faculty: string;
   department: number | null;
   onGenerate: () => void;
+  generating: boolean;
+  scheduleRevision: number;
+  generationApplied: boolean;
+  mobileBoard: boolean;
+  onMobileBoardChange: (show: boolean) => void;
   onPlace: (faculty: string, department: number | null) => void;
 }) {
   const [drag, setDrag] = useState<DragPosition | null>(null);
   const [dragNotice, setDragNotice] = useState("");
-  const [mobileBoard, setMobileBoard] = useState(false);
+  useEffect(() => { if (scheduleRevision > 0) setMobileBoard(true); }, [scheduleRevision, setMobileBoard]);
+  useEffect(() => { if (Object.keys(scenario.picks).length === 0) setDragNotice(""); }, [scenario.picks, scenario.id]);
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [reportMessage, setReportMessage] = useState("");
@@ -180,8 +191,9 @@ export function Browse({
 
       <div className="card row wrap between gap">
         <span>{tr("درس‌های انتخاب‌شده", "Selected courses", "المقررات المختارة")}: {fa(scenario.courses.length)} · {faNumber(selectedUnits)} {tr("واحد", "credits", "وحدات")}</span>
-        <button className="primary" disabled={scenario.courses.length === 0 || reading} onClick={onGenerate}>{t("چیدن خودکار")}</button>
+        <button className="primary" disabled={scenario.courses.length === 0 || reading || generating} onClick={onGenerate}>{t("چیدن خودکار")}</button>
       </div>
+      {generating && <ScheduleLoader>{tr("در حال بررسی محدودیت‌ها و چیدن برنامه…", "Checking constraints and building your schedule…", "جارٍ فحص القيود وترتيب جدولك…")}</ScheduleLoader>}
       <ul className="plain courses">
         {list.slice(0, shown).map((c) => (
           <CourseCard key={c.course} c={c} index={index} scenario={scenario} dispatch={dispatch} showFaculty={found !== null} onDrag={setDrag} onDrop={dropGroup} />
@@ -197,6 +209,7 @@ export function Browse({
         <div className="board-heading"><div><span className="eyebrow">{tr("پیش‌نمایش زنده", "Live preview", "معاينة مباشرة")}</span><h2>{t("جدول هفتگی")}</h2></div>
           <span className="credit-total">{faNumber(pickedUnits)} <small>{tr("واحد", "credits", "وحدات")}</small></span></div>
         <p className="board-hint">{tr("گروه را با دستگیرهٔ «بکش» به این جدول بیاور.", "Use the Drag handle to bring a group here.", "استخدم مقبض السحب لإضافة مجموعة هنا.")}</p>
+        {generationApplied && <p className="small generation-feedback" role="status">{tr("برنامهٔ پیشنهادی در جدول اعمال شد.", "Suggested schedule applied to your timetable.", "تم تطبيق الجدول المقترح.")}</p>}
         <WeekGrid groups={previewGroups} colorOf={course => Math.max(0, scenario.courses.findIndex(c => c.course === course))} />
         {previewReport.conflicts.length > 0 && <p className="conflict-banner" role="status">{tr("تداخل در برنامه", "Schedule conflict", "تعارض في الجدول")} · {fa(previewReport.conflicts.length)}</p>}
         <div className="board-selected">{pickedGroups.map(group => <div key={group.code}><span>{group.name}</span><button className="link" aria-label={tr(`برداشتن ${group.name}`, `Remove ${group.name}`, `إزالة ${group.name}`)} onClick={() => dispatch({ type: "pick", course: group.course, group: null })}>×</button></div>)}</div>

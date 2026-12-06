@@ -19,12 +19,28 @@ export const storedPicks = () =>
     req.onerror = () => resolve([]);
   });
 
-export const tab = (page: Page, name: RegExp) => page.locator("nav.tabs").getByRole("button", { name });
-export const arrange = (page: Page) => page.locator("section").getByRole("button", { name: "چیدن خودکار" });
+export async function openView(page: Page, name: RegExp) {
+  if (name.test("تنظیمات")) {
+    if (!await page.getByRole("dialog").isVisible()) await page.getByRole("button", {name: "تنظیمات", exact:true}).click();
+    return;
+  }
+  if (await page.getByRole("dialog").isVisible()) await page.getByRole("button",{name:"بستن",exact:true}).click();
+  const details = page.locator(".workspace-more");
+  const isOpen = await details.getAttribute("open") !== null;
+  if (name.test("برنامه") && !isOpen) await details.locator(":scope > summary").click();
+  if (name.test("دروس") && isOpen) await details.locator(":scope > summary").click();
+}
+export const arrange = (page: Page) => page.locator(".course-library").getByRole("button", { name: "چیدن خودکار" });
+
+export async function revealTimetable(page: Page) {
+  const toggle = page.locator(".mobile-board-toggle");
+  await expect(toggle).toBeAttached();
+  if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+}
 
 /** Pick the first faculty and its first department/level, add its first course that has weekly classes. */
 export async function addFirstCourse(page: Page): Promise<string> {
-  await tab(page, /دروس/).click();
+  await openView(page, /دروس/);
   await page.getByLabel("دانشکده").selectOption({ index: 1 });
   await page.getByLabel("گروه آموزشی و مقطع").selectOption({ index: 1 });
   const cards = page.locator("li.course");

@@ -48,7 +48,7 @@ export function Results({
   manualGroups: Group[];
 }) {
   const [shown, setShown] = useState(PAGE);
-  const [open, setOpen] = useState<number | null>(0);
+  const [open, setOpen] = useState<number | null>(null);
 
   if (gen.status === "idle") {
     return (

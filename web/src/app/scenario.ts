@@ -84,6 +84,7 @@ export function fingerprint(g: Group): string {
 }
 
 export type Action =
+  | { type: "resetSelection" }
   | { type: "setReportGroups"; codes: string[] | null; sourceCodes?: string[] }
   | { type: "addManualEvent"; event: ManualEvent }
   | { type: "removeManualEvent"; id: string }
@@ -130,6 +131,7 @@ function withoutKey<T>(rec: Record<string, T>, key: string): Record<string, T> {
 
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
+    case "resetSelection": return update(state, s => ({ ...s, courses: [], picks: {}, snapshot: {}, manualEvents: [] }));
     case "setReportGroups": return update(state, (s) => ({ ...s, reportGroups: action.codes, reportSourceCodes: action.codes === null ? null : (action.sourceCodes ?? action.codes) }));
     case "addManualEvent": return update(state, (s) => ({ ...s, manualEvents: [...s.manualEvents, action.event] }));
     case "removeManualEvent": return update(state, (s) => ({ ...s, manualEvents: s.manualEvents.filter((event) => event.id !== action.id) }));

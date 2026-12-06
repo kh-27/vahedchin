@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addFirstCourse, arrange, open, storedPicks, tab } from "./helpers";
+import { addFirstCourse, arrange, open, storedPicks, openView, revealTimetable } from "./helpers";
 
 test("FR-70: term and data time are shown", async ({ page }) => {
   await open(page);
@@ -9,7 +9,7 @@ test("FR-70: term and data time are shown", async ({ page }) => {
 
 test("FR-48: search across all courses accepts Arabic letters and Persian digits", async ({ page }) => {
   await open(page);
-  await tab(page, /دروس/).click();
+  await openView(page, /دروس/);
   await page.getByRole("searchbox").fill("رياضي");
   await expect(page.locator("li.course .course-name").first()).toContainText("ریاضی");
   await expect(page.locator("section p.search-count")).toHaveText(/^[۰-۹]+\+? درس$/);
@@ -18,16 +18,18 @@ test("FR-48: search across all courses accepts Arabic letters and Persian digits
 test("FR-47, FR-42, FR-40, FR-44: pick a group, see it in the week, keep it after reload", async ({ page }) => {
   await open(page);
   const name = await addFirstCourse(page);
-  await tab(page, /برنامه/).click();
+  await openView(page, /برنامه/);
   await expect(page.locator(".course-row")).toHaveCount(1);
   await expect(page.locator(".course-row strong")).toHaveText(name);
-  await expect(page.locator(".week .block").first()).toBeVisible();
+  await revealTimetable(page);
+  await expect(page.locator(".browse-board .week .block").first()).toBeVisible();
   const picked = await page.locator(".course-row select").inputValue();
   expect(picked).toMatch(/^\d{7}_\d{2}$/);
 
   // The pick is in IndexedDB before the page goes away.
   await expect.poll(() => page.evaluate(storedPicks)).toEqual([picked]);
   await page.reload();
+  await openView(page, /برنامه/);
   await expect(page.locator(".course-row")).toHaveCount(1);
   await expect(page.locator(".course-row select")).toHaveValue(picked);
 });
@@ -35,21 +37,21 @@ test("FR-47, FR-42, FR-40, FR-44: pick a group, see it in the week, keep it afte
 test("FR-30, FR-31, FR-34: generate in the worker and apply a result", async ({ page }) => {
   await open(page);
   await addFirstCourse(page);
-  await tab(page, /تنظیمات/).click();
+  await openView(page, /تنظیمات/);
   await page.getByLabel("کف دستی").fill("۰");
-  await tab(page, /برنامه/).click();
+  await openView(page, /برنامه/);
   await arrange(page).click();
   await expect(page.getByText(/ترکیب معتبر/)).toBeVisible();
   await expect(page.getByText(/زمان محاسبه: [۰-۹]+ میلی‌ثانیه/)).toBeVisible();
   await page.getByRole("button", { name: "انتخاب این برنامه" }).first().click();
-  await expect(tab(page, /برنامه/)).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".board-selected > div").first()).toBeVisible();
 });
 
 test("FR-33: an impossible plan explains why", async ({ page }) => {
   await open(page);
   await addFirstCourse(page);
   // one course cannot reach the default floor of 12 units
-  await tab(page, /برنامه/).click();
+  await openView(page, /برنامه/);
   await arrange(page).click();
   await expect(page.getByText("هیچ ترکیب معتبری پیدا نشد.")).toBeVisible();
   await expect(page.getByText(/کف .*واحد/)).toBeVisible();
@@ -62,11 +64,11 @@ test("NFR-04: nothing about the user is sent over the network", async ({ page })
   const loaded = requests.length;
 
   await addFirstCourse(page);
-  await tab(page, /تنظیمات/).click();
+  await openView(page, /تنظیمات/);
   await page.getByLabel("یا معدل ترم قبل").fill("۱۷٫۵");
   await page.getByLabel("کف دستی").fill("0");
   await page.getByLabel("خواهران").check();
-  await tab(page, /برنامه/).click();
+  await openView(page, /برنامه/);
   await arrange(page).click();
   await expect(page.getByText(/ترکیب معتبر/)).toBeVisible();
 
@@ -85,7 +87,7 @@ test("NFR-08: no horizontal scrolling on any tab", async ({ page }) => {
   await open(page);
   await addFirstCourse(page);
   for (const name of [/دروس/, /برنامه/, /چیدن خودکار/, /تنظیمات/]) {
-    await tab(page, name).click();
+    await openView(page, name);
     const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     expect(sw, String(name)).toBeLessThanOrEqual(cw);
   }

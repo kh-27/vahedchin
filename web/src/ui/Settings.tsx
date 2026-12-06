@@ -2,7 +2,7 @@ import { t, tr } from "../lib/i18n";
 /** FR-23 unit limits, FR-24 blocked times, FR-25 weighted preferences, FR-26 gender, FR-12 exam gap. */
 
 import { useState } from "react";
-import { MAX_UNITS, unitLimits, type Standing } from "../core/rules";
+import { MAX_UNITS, standingFromGpa, unitLimits, type Standing } from "../core/rules";
 import { DAY_NAMES } from "../core/time";
 import type { Day } from "../core/types";
 import type { Action, Settings as S } from "../app/scenario";
@@ -34,30 +34,29 @@ function parseNumber(s: string): number | null {
 export function Settings({ settings, dispatch, teachers }: { settings: S; dispatch: (a: Action) => void; teachers: string[] }) {
   const set = settings;
   const [standingRevision, setStandingRevision] = useState(0);
-  let limitsText: string;
+  let limitsText: React.ReactNode;
   try {
     const l = unitLimits({ gpa: set.gpa, standing: set.standing, manualMin: set.manualMin, manualMax: set.manualMax });
-    limitsText = `${tr("واحد مجاز", "Allowed credits", "الوحدات المسموحة")}: ${fa(l.min)}–${fa(l.max)}`;
+    limitsText = <>{tr("واحد مجاز", "Allowed credits", "الوحدات المسموحة")}: <bdi dir="ltr">{fa(l.min)}–{fa(l.max)}</bdi></>;
   } catch {
     limitsText = t("مقادیر واحد نامعتبر است.");
   }
   const patch = (p: Partial<S>) => dispatch({ type: "settings", patch: p });
 
   return (
-    <section className="stack">
-      <fieldset className="card stack">
-        <legend>{t("سقف و کف واحد")}</legend>
-        {STANDING.map((s) => (
+    <section className="settings-grid">
+      <fieldset className="settings-card stack">
+        <legend>{tr("محدودیت‌های انتخاب واحد", "Credit limits", "حدود الوحدات الدراسية")}</legend>
+        <div className="settings-segment">{STANDING.map((s) => (
           <label key={s.value} className="check">
-            <input type="radio" name="standing" checked={set.gpa === null && set.standing === s.value} onChange={() => { patch({ standing: s.value, gpa: null, manualMax: null }); setStandingRevision((value) => value + 1); }} />
+            <input type="radio" name="standing" checked={(set.gpa === null ? set.standing : standingFromGpa(set.gpa)) === s.value} onChange={() => { patch({ standing: s.value, gpa: null, manualMax: null }); setStandingRevision((value) => value + 1); }} />
             {s.value === "normal" ? tr(`عادی (سقف ${fa(MAX_UNITS.normal)})`, `Normal (maximum ${fa(MAX_UNITS.normal)})`, `عادي (الحد الأقصى ${fa(MAX_UNITS.normal)})`) : s.value === "excellent" ? tr(`معدل الف (معدل ≥ ۱۷، سقف ${fa(MAX_UNITS.excellent)})`, `Excellent, GPA ≥ 17 (maximum ${fa(MAX_UNITS.excellent)})`, `متفوق، المعدل ≥ ١٧ (الحد الأقصى ${fa(MAX_UNITS.excellent)})`) : tr(`مشروط، معدل < ۱۲ (سقف ${fa(MAX_UNITS.probation)})`, `Probation, GPA < 12 (maximum ${fa(MAX_UNITS.probation)})`, `إنذار، المعدل < ١٢ (الحد الأقصى ${fa(MAX_UNITS.probation)})`)}
           </label>
-        ))}
-        <label className="field">
+        ))}</div>
+        <div className="credit-fields"><label className="field">
           <span>{t("یا معدل ترم قبل")}</span>
           <NumberInput key={`gpa-${standingRevision}`} value={set.gpa} onChange={(gpa) => patch({ gpa: gpa !== null && gpa >= 0 && gpa <= 20 ? gpa : null })} placeholder="مثلاً ۱۷٫۵" />
         </label>
-        <div className="row gap">
           <label className="field grow">
             <span>{t("کف دستی")}</span>
             <NumberInput value={set.manualMin} onChange={(manualMin) => patch({ manualMin })} placeholder="۱۲" />
@@ -67,13 +66,13 @@ export function Settings({ settings, dispatch, teachers }: { settings: S; dispat
             <NumberInput key={`max-${standingRevision}`} value={set.manualMax} onChange={(manualMax) => patch({ manualMax })} placeholder={t("خودکار")} />
           </label>
         </div>
-        <p className="small">{limitsText}</p>
+        <p className="settings-summary" aria-live="polite">{limitsText}</p>
       </fieldset>
 
-      <fieldset className="card stack">
-        <legend>{t("جنسیت")}</legend>
+      <fieldset className="settings-card stack">
+        <legend>{tr("گروه‌های آموزشی", "Class groups", "المجموعات الدراسية")}</legend>
         <p className="small muted">{t("گروه‌های مختلط همیشه نشان داده می‌شوند.")}</p>
-        {[
+        <div className="settings-segment">{[
           { v: null, l: "نمایش همه گروه‌ها" },
           { v: "female" as const, l: "خواهران" },
           { v: "male" as const, l: "برادران" },
@@ -82,15 +81,16 @@ export function Settings({ settings, dispatch, teachers }: { settings: S; dispat
             <input type="radio" name="gender" checked={set.gender === o.v} onChange={() => patch({ gender: o.v })} />
             {t(o.l)}
           </label>
-        ))}
+        ))}</div>
       </fieldset>
 
-      <fieldset className="card stack">
+      <fieldset className="settings-card stack">
         <legend>{tr("ترم آخر", "Final semester", "الفصل الأخير")}</legend>
-        <label className="check"><input type="checkbox" checked={set.allowClassConflicts} onChange={(e) => patch({ allowClassConflicts: e.target.checked })} />{tr("اجازه تداخل کلاس‌ها در چیدمان خودکار", "Allow overlapping classes in generated schedules", "السماح بتعارض المحاضرات في الجداول المقترحة")}</label>
+        <span className={`settings-state ${set.allowClassConflicts ? "is-active" : ""}`}>{set.allowClassConflicts ? tr("فعال", "Active", "مفعّل") : tr("غیرفعال", "Inactive", "غير مفعّل")}</span>
+        <label className="settings-toggle"><input type="checkbox" checked={set.allowClassConflicts} onChange={(e) => patch({ allowClassConflicts: e.target.checked })} />{tr("اجازه تداخل کلاس‌ها در چیدمان خودکار", "Allow overlapping classes in generated schedules", "السماح بتعارض المحاضرات في الجداول المقترحة")}</label>
         <p className="small muted">{tr("تداخل کلاس‌ها همچنان در برنامه مشخص می‌شود؛ تداخل امتحان مجاز نیست. تأیید نهایی با دانشگاه است.", "Class conflicts remain visible; exam conflicts are not allowed. University approval may be required.", "تظل تعارضات المحاضرات ظاهرة؛ لا يُسمح بتعارض الامتحانات. قد تتطلب موافقة الجامعة.")}</p>
       </fieldset>
-      <fieldset className="card stack">
+      <fieldset className="settings-card stack">
         <legend>{tr("انتخاب استادها", "Instructor selection", "اختيار الأساتذة")}</legend>
         <p className="small muted">{tr("استاد ترجیحی در رتبه‌بندی اثر دارد؛ استاد کنارگذاشته‌شده در چیدمان خودکار استفاده نمی‌شود.", "Preferred instructors affect ranking; excluded instructors are omitted from generated schedules.", "يؤثر الأساتذة المفضلون في الترتيب؛ ويُستبعد الآخرون من الجداول المقترحة.")}</p>
         <label className="field"><span>{tr("استاد ترجیحی", "Preferred instructor", "الأستاذ المفضل")}</span><select value="" onChange={(e) => { const value = e.target.value; if (value && !set.prefs.preferredTeachers.includes(value)) dispatch({ type: "prefs", patch: { preferredTeachers: [...set.prefs.preferredTeachers, value], teacher: set.prefs.teacher || 3 } }); }}><option value="">{t("انتخاب کنید")}</option>{teachers.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
@@ -100,7 +100,7 @@ export function Settings({ settings, dispatch, teachers }: { settings: S; dispat
       </fieldset>
       <BlocksEditor settings={set} dispatch={dispatch} />
 
-      <fieldset className="card stack">
+      <fieldset className="settings-card stack">
         <legend>{t("ترجیحات چیدن خودکار")}</legend>
         <p className="small muted">{t("وزن ۰ یعنی مهم نیست؛ ۱۰ یعنی خیلی مهم.")}</p>
         {WEIGHTS.map((w) => (
@@ -117,7 +117,7 @@ export function Settings({ settings, dispatch, teachers }: { settings: S; dispat
         </label>
       </fieldset>
 
-      <fieldset className="card stack">
+      <fieldset className="settings-card stack">
         <legend>{t("هشدار فاصله امتحان‌ها")}</legend>
         <label className="field">
           <span>{t("اگر دو امتحان کمتر از این تعداد روز فاصله داشتند هشدار بده (خالی: خاموش)")}</span>
@@ -150,7 +150,7 @@ function BlocksEditor({ settings, dispatch }: { settings: S; dispatch: (a: Actio
   const [end, setEnd] = useState("18:00");
   const valid = start < end;
   return (
-    <fieldset className="card stack">
+    <fieldset className="settings-card stack">
       <legend>{t("بازه‌های مسدود")}</legend>
       <p className="small muted">{t("در این بازه‌ها کلاسی چیده نمی‌شود (مثلاً کار یا رفت‌وآمد).")}</p>
       <ul className="plain stack">

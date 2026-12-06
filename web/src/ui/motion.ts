@@ -6,6 +6,7 @@ gsap.registerPlugin(Flip);
 
 export function useSectionMotion(ref: RefObject<HTMLElement | null>, key: string) {
   useLayoutEffect(() => {
+    if (!ref.current) return;
     const media = gsap.matchMedia();
     media.add("(prefers-reduced-motion: no-preference)", () => {
       gsap.fromTo(ref.current, { opacity: .6, y: 8 }, { opacity: 1, y: 0, duration: .3, clearProps: "opacity,transform" });

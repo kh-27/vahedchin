@@ -13,9 +13,11 @@ test("language switches translate navigation, direction, and persist after reloa
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await language.selectOption("ar");
+  await page.getByRole("button", { name: "الإعدادات", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("button", { name: "الإعدادات", exact: true })).toBeVisible();
   await expect(page.getByText("حدود الوحدات")).toBeVisible();
+  await page.getByRole("button", { name: "إغلاق", exact: true }).click();
   await language.selectOption("fa");
   await expect(page.locator("html")).toHaveAttribute("lang", "fa");
 });

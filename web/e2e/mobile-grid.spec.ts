@@ -1,10 +1,11 @@
 import {test,expect} from "@playwright/test";
-import {open,addFirstCourse,tab} from "./helpers";
+import {open,addFirstCourse,openView,revealTimetable} from "./helpers";
 test("weekly grid fits phone width and opens class details",async({page},info)=>{
  await open(page);
  await addFirstCourse(page);
- await tab(page,/برنامه/).click();
- const week=page.locator(".week");
+ await openView(page, /برنامه/);
+ await revealTimetable(page);
+ const week=page.locator(".browse-board .week");
  if(info.project.name==="phone"){
    const size=await week.evaluate(el=>({width:el.getBoundingClientRect().width,screen:innerWidth,scroll:el.parentElement!.scrollWidth,client:el.parentElement!.clientWidth,height:el.getBoundingClientRect().height}));
    expect(size.width).toBeLessThan(size.screen);
@@ -12,8 +13,8 @@ test("weekly grid fits phone width and opens class details",async({page},info)=>
    expect(size.height).toBeLessThan(500);
  }
  await week.locator(".block").first().click();
- await expect(page.locator(".week-selection")).toBeVisible();
- await expect(page.locator(".week-selection p")).not.toBeEmpty();
- await page.locator(".week-selection button").click();
- await expect(page.locator(".week-selection")).toHaveCount(0);
+ await expect(page.locator(".browse-board .week-selection")).toBeVisible();
+ await expect(page.locator(".browse-board .week-selection p")).not.toBeEmpty();
+ await page.locator(".browse-board .week-selection button").click();
+ await expect(page.locator(".browse-board .week-selection")).toHaveCount(0);
 });

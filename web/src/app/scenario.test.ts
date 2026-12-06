@@ -61,6 +61,25 @@ describe("FR-71 changed data", () => {
 });
 
 describe("settings and several scenarios", () => {
+  it("restarts only the current selection and retains the report, settings and other scenarios", () => {
+    let state = run([
+      { type: "pick", course: g1.course, group: g1 },
+      { type: "setReportGroups", codes: [g1.code], sourceCodes: [g1.code, "9999999_99"] },
+      { type: "settings", patch: { standing: "excellent", gender: "female" } },
+      { type: "addManualEvent", event: { id: "event", name: "کار", day: 1, start: "12:00", end: "13:00", place: "" } },
+      { type: "duplicateScenario", name: "کپی" },
+    ]);
+    const before = active(state);
+    const untouched = state.scenarios[0];
+    state = reducer(state, { type: "resetSelection" });
+    expect(active(state)).toMatchObject({ courses: [], picks: {}, snapshot: {}, manualEvents: [] });
+    expect(active(state).settings).toEqual(before.settings);
+    expect(active(state).reportGroups).toEqual(before.reportGroups);
+    expect(active(state).reportSourceCodes).toEqual(before.reportSourceCodes);
+    expect(state.scenarios[0]).toBe(untouched);
+    state = reducer(state, { type: "pick", course: g1.course, group: g1 });
+    expect(active(state).picks[g1.course]).toBe(g1.code);
+  });
   it("updates settings, preferences and blocks", () => {
     const s = run([
       { type: "settings", patch: { gpa: 17.5, gender: "female" } },

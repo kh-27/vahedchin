@@ -1,9 +1,10 @@
+import { SettingsPanel } from "./SettingsPanel";
 import { Landing } from "./Landing";
 import { useSectionMotion } from "./motion";
 import { ScheduleLoader } from "./ScheduleLoader";
 import { setLanguage, t, tr, type Language } from "../lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { active, generateInput, initialState, manualEventGroup, pickProblems, reducer, type AppState } from "../app/scenario";
+import { active, generateInput, initialState, manualEventGroup, pickProblems, reducer, type Action, type AppState } from "../app/scenario";
 import { runGenerate, type Running } from "../app/runGenerate";
 import type { TermIndex } from "../app/termIndex";
 import { useTerm } from "../app/useTerm";
@@ -16,14 +17,6 @@ import { Browse } from "./Browse";
 import { Plan } from "./Plan";
 import { Results, type GenState } from "./Results";
 import { Settings } from "./Settings";
-
-type Tab = "courses" | "plan" | "results" | "settings";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "courses", label: "دروس" },
-  { id: "plan", label: "برنامه" },
-  { id: "results", label: "چیدن خودکار" },
-  { id: "settings", label: "تنظیمات" },
-];
 
 export function App() {
   const [language, changeLanguage] = useState<Language>(() => {
@@ -101,18 +94,32 @@ function remember(key: string, value: unknown) {
 function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNode }) {
   const viewRef = useRef<HTMLDivElement>(null);
   const data = index.data;
-  const [state, dispatch] = useReducer(reducer, data.term, initialState);
+  const [state, rawDispatch] = useReducer(reducer, data.term, initialState);
   const [loaded, setLoaded] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>(() => {
-    const saved = remembered<string>("tab", "courses");
-    return TABS.find(item => item.id === saved)?.id ?? "courses";
-  });
-  useSectionMotion(viewRef, tab);
+  useSectionMotion(viewRef, loaded ? "dashboard" : "loading");
   const [place, setPlace] = useState(() => remembered<{ faculty: string; department: number | null }>("place", { faculty: "", department: null }));
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const [gen, setGen] = useState<GenState>({ status: "idle" });
   const running = useRef<Running | null>(null);
+  const currentScenario = useRef<ReturnType<typeof active> | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [resultOpen, setResultOpen] = useState(false);
+  const [applied, setApplied] = useState(false);
+  const [scheduleRevision, setScheduleRevision] = useState(0);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [mobileBoard, setMobileBoard] = useState(false);
+  const dispatch = useCallback((action: Action) => {
+    const job = running.current;
+    running.current = null;
+    job?.cancel();
+    setGen({ status: "idle" });
+    setApplied(false);
+    setResultOpen(false);
+    rawDispatch(action);
+  }, []);
+
+  useEffect(() => () => { const job = running.current; running.current = null; job?.cancel(); }, []);
 
   // FR-44: restore, then save every change.
   useEffect(() => {
@@ -127,12 +134,13 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
     if (loaded) saveState(state).catch((e: unknown) => setStorageError(String(e)));
   }, [state, loaded]);
 
-  useEffect(() => remember("tab", tab), [tab]);
+
   useEffect(() => remember("place", place), [place]);
 
   const install = useInstallPrompt();
   const online = useOnline();
   const scenario = active(state);
+  currentScenario.current = scenario;
   const colorOf = useCallback(
     (course: string) => {
       const i = scenario.courses.findIndex((c) => c.course === course);
@@ -141,18 +149,48 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
     [scenario.courses],
   );
   const problems = useMemo(() => pickProblems(scenario, index.byCode), [scenario, index]);
+  useEffect(() => {
+    if (gen.status === "error" || (gen.status === "done" && gen.result.results.length === 0)) {
+      document.querySelector(".workspace-results")?.scrollIntoView({ block: "nearest" });
+    }
+  }, [gen]);
 
   if (!loaded) return <Shell><ScheduleLoader>{tr("در حال بازیابی برنامه…", "Restoring your schedule…", "جارٍ استعادة جدولك…")}</ScheduleLoader></Shell>;
 
   const run = () => {
-    running.current?.cancel();
-    setTab("results");
+    if (running.current) return;
+    const source = scenario;
+    setResultOpen(true);
+    setApplied(false);
     setGen({ status: "running", startedAt: Date.now() });
-    const job = runGenerate(generateInput(scenario, data.groups));
+    let job: Running;
+    try {
+      job = runGenerate(generateInput(scenario, data.groups));
+    } catch (error) {
+      const message = error instanceof Error && error.message.startsWith("invalid unit limits")
+        ? tr("کف و سقف واحد در تنظیمات معتبر نیست؛ کف باید نامنفی و کمتر یا مساوی سقف باشد.", "Check credit limits in Settings: the minimum must be non-negative and no greater than the maximum.", "تحقق من حدود الوحدات في الإعدادات؛ يجب ألا يكون الحد الأدنى سالباً أو أكبر من الحد الأقصى.")
+        : error instanceof Error ? error.message : String(error);
+      setGen({ status: "error", message });
+      return;
+    }
     running.current = job;
     job.result
-      .then((result) => setGen({ status: "done", result }))
+      .then((result) => {
+        if (running.current !== job) return;
+        setGen({ status: "done", result });
+        if (currentScenario.current !== source) {
+          setGen({ status: "error", message: tr("برنامه هنگام محاسبه تغییر کرد؛ دوباره چیدن را اجرا کنید.", "The plan changed during calculation. Generate again.", "تغير الجدول أثناء الحساب. أعد المحاولة.") });
+          return;
+        }
+        const best = result.results[0];
+        if (best) {
+          rawDispatch({ type: "applyCombination", groups: best.codes.map(code => index.byCode.get(code)).filter((group): group is NonNullable<typeof group> => !!group) });
+          setApplied(true);
+          setScheduleRevision(value => value + 1);
+        }
+      })
       .catch((e: unknown) => {
+        if (running.current !== job) return;
         const msg = e instanceof Error ? e.message : String(e);
         setGen(msg === "cancelled" ? { status: "idle" } : { status: "error", message: msg });
       })
@@ -166,7 +204,7 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
       <header className="top">
         <div className="topbar">
           <div className="brand"><span className="brand-mark" aria-hidden="true">و</span><div><h1>{t("واحدچین")}</h1><span>{tr("دانشگاه سمنان", "Semnan University", "جامعة سمنان")}</span></div></div>
-          <div className="row wrap gap">{controls}<ScenarioBar state={state} dispatch={dispatch} term={data.term} /></div>
+          <div className="row wrap gap">{controls}<button onClick={() => setSettingsOpen(true)} aria-label={tr("تنظیمات", "Settings", "الإعدادات")}>⚙ {t("تنظیمات")}</button><ScenarioBar state={state} dispatch={dispatch} term={data.term} /></div>
         </div>
         <div className="hero dashboard-intro">
           <div><span className="eyebrow">{tr("هفته را از نو بچین", "Make room for your week", "رتّب أسبوعك من جديد")}</span><h2>{tr("میز انتخاب واحد", "Semester planner", "تخطيط الفصل الدراسي")}</h2>
@@ -211,51 +249,33 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
         </div>
       )}
 
-      <nav className="tabs" aria-label={t("بخش‌ها")}>
-        {TABS.map((item) => (
-          <button key={item.id} className={tab === item.id ? "tab active" : "tab"} aria-current={tab === item.id ? "page" : undefined} onClick={() => setTab(item.id)}>
-            {t(item.label)}
-            {item.id === "plan" && scenario.courses.length > 0 && <span className="badge">{fa(scenario.courses.length)}</span>}
-          </button>
-        ))}
-      </nav>
-
       <div className="workspace-view" ref={viewRef}>
-      {tab === "courses" && (
-        <Browse
-          index={index}
-          scenario={scenario}
-          dispatch={dispatch}
-          faculty={place.faculty}
-          department={place.department}
-          onGenerate={run}
-          onPlace={(faculty, department) => setPlace({ faculty, department })}
-        />
-      )}
-      {tab === "plan" && <Plan index={index} scenario={scenario} dispatch={dispatch} colorOf={colorOf} onGenerate={run} onBrowse={() => setTab("courses")} />}
-      {tab === "results" && (
-        <Results
-          gen={gen}
-          manualGroups={scenario.manualEvents.map(manualEventGroup)}
-          index={index}
-          colorOf={colorOf}
-          canRun={scenario.courses.length > 0}
-          onRun={run}
-          onCancel={() => running.current?.cancel()}
-          onApply={(groups) => {
-            dispatch({ type: "applyCombination", groups });
-            setTab("plan");
-          }}
-        />
-      )}
-      {tab === "settings" && (
-        <>
-          <Settings key={scenario.id} settings={scenario.settings} dispatch={dispatch} teachers={[...new Set(data.groups.map((g) => g.teacher).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fa"))} />
-          <Backup state={state} dispatch={dispatch} />
-        </>
-      )}
-
+        <div className="workspace-actions"><button onClick={() => {
+          if (!window.confirm(tr("انتخاب واحد و جدول این برنامه پاک شود؟", "Clear the selected courses and timetable?", "هل تريد مسح المقررات والجدول؟"))) return;
+          const job = running.current; running.current = null; job?.cancel(); setGen({ status: "idle" }); setResultOpen(false);
+          dispatch({ type: "resetSelection" });
+          setMobileBoard(false);
+        }}>{tr("شروع مجدد انتخاب واحد", "Restart course selection", "بدء اختيار المقررات من جديد")}</button></div>
+        <Browse index={index} scenario={scenario} dispatch={dispatch} faculty={place.faculty}
+          department={place.department} onGenerate={run} generating={gen.status === "running"} scheduleRevision={scheduleRevision} generationApplied={applied}
+          mobileBoard={mobileBoard} onMobileBoardChange={setMobileBoard}
+          onPlace={(faculty, department) => setPlace({ faculty, department })} />
+        {resultOpen && <section className="workspace-results" aria-live="polite">
+          {gen.status === "done" && gen.result.results.length > 0 && applied && <p role="status">{tr("برنامه در جدول اعمال شد.", "Schedule applied to timetable.", "تم تطبيق الجدول.")}</p>}
+          <Results gen={gen} manualGroups={scenario.manualEvents.map(manualEventGroup)} index={index} colorOf={colorOf}
+            canRun={scenario.courses.length > 0} onRun={run} onCancel={() => { const job = running.current; running.current = null; job?.cancel(); setGen({ status: "idle" }); }}
+            onApply={groups => { rawDispatch({ type: "applyCombination", groups }); setApplied(true); setScheduleRevision(value => value + 1); }} />
+          <button disabled={gen.status === "running"} onClick={() => setResultOpen(false)}>{tr("بستن نتایج", "Close results", "إغلاق النتائج")}</button>
+        </section>}
+        <details className="workspace-more" onToggle={e => setDetailsOpen(e.currentTarget.open)}><summary>{tr("جزئیات برنامه و خروجی", "Schedule details and export", "تفاصيل الجدول والتصدير")}</summary>{detailsOpen && <Plan index={index} scenario={scenario} dispatch={dispatch} colorOf={colorOf} onBrowse={() => {
+          setMobileBoard(false);
+          requestAnimationFrame(() => document.querySelector(".course-library")?.scrollIntoView());
+        }} />}</details>
       </div>
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)}>
+          <Settings key={scenario.id} settings={scenario.settings} dispatch={dispatch} teachers={[...new Set(data.groups.map(g => g.teacher).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fa"))} />
+          <Backup state={state} dispatch={dispatch} />
+      </SettingsPanel>}
 
       {install && (
         <div className="card row between wrap gap">
