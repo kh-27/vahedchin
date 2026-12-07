@@ -17,6 +17,8 @@ import { departmentsOf, search, type CourseInfo, type TermIndex } from "../app/t
 import { timesSummary } from "../lib/labels";
 import { fa, faNumber, latinDigits } from "../lib/text";
 import { GroupDetails } from "./GroupDetails";
+import { ManualEvents, Plan, ScheduleExport, Warnings } from "./Plan";
+import { ExamSchedule } from "./ExamList";
 
 const PAGE = 40;
 
@@ -28,6 +30,7 @@ export function Browse({
   department,
   onPlace,
   onGenerate,
+  onReset,
   generating,
   scheduleRevision,
   generationApplied,
@@ -40,6 +43,7 @@ export function Browse({
   faculty: string;
   department: number | null;
   onGenerate: () => void;
+  onReset: () => void;
   generating: boolean;
   scheduleRevision: number;
   generationApplied: boolean;
@@ -49,9 +53,10 @@ export function Browse({
 }) {
   const [drag, setDrag] = useState<DragPosition | null>(null);
   const [dragNotice, setDragNotice] = useState("");
+  const [manualOpen, setManualOpen] = useState(false);
   useEffect(() => { if (scheduleRevision > 0) setMobileBoard(true); }, [scheduleRevision, setMobileBoard]);
   useEffect(() => {
-    if (!mobileBoard || !window.matchMedia("(max-width: 760px)").matches) return;
+    if (!mobileBoard || !window.matchMedia("(max-width: 800px)").matches) return;
     const frame = requestAnimationFrame(() => document.getElementById("course-timetable-preview")?.scrollIntoView({ block: "start", behavior: "instant" }));
     return () => cancelAnimationFrame(frame);
   }, [mobileBoard]);
@@ -80,6 +85,15 @@ export function Browse({
   };
 
   const pickedGroups = Object.values(scenario.picks).flatMap(code => index.byCode.get(code) ?? []);
+  const activeGroups = [...pickedGroups, ...scenario.manualEvents.map(manualEventGroup)];
+  const report = findConflicts(activeGroups, { minExamGapDays: scenario.settings.minExamGapDays, blocks: scenario.settings.blocks });
+  const conflictCount = report.conflicts.length + report.blocked.length;
+  const colorOf = (course: string) => Math.max(0, scenario.courses.findIndex(c => c.course === course));
+  const showManual = () => {
+    setMobileBoard(false);
+    setManualOpen(true);
+    requestAnimationFrame(() => document.getElementById("manual-activities")?.scrollIntoView({ block: "start", behavior: "instant" }));
+  };
   const dragging = drag ? index.byCode.get(drag.code) : null;
   const previewGroups = [...pickedGroups.filter(g => !dragging || g.course !== dragging.course),
     ...(dragging ? [dragging] : []), ...scenario.manualEvents.map(manualEventGroup)];
@@ -100,8 +114,23 @@ export function Browse({
   }, [index, scenario, dispatch]);
 
   return (
-    <section className="course-workspace">
+    <section className="planner-dashboard">
+      <div className="planner-actions" role="region" aria-label={tr("اقدامات برنامه", "Planner actions", "إجراءات الجدول")}>
+        <div className="planner-overview"><span>{tr("درس‌های انتخاب‌شده", "Selected courses", "المقررات المختارة")}: <strong>{fa(scenario.courses.length)}</strong> · <strong>{faNumber(selectedUnits)}</strong> {tr("واحد", "credits", "وحدات")}</span>
+          <span className={conflictCount ? "planner-conflicts bad-text" : "planner-conflicts"} role="status">{conflictCount ? tr(`${fa(conflictCount)} تداخل`, `${conflictCount} conflicts`, `${fa(conflictCount)} تعارض`) : tr("بدون تداخل", "No conflicts", "لا تعارض")}</span>
+          <button className="link exam-jump" onClick={() => document.getElementById("exam-schedule")?.scrollIntoView({ block: "start", behavior: "instant" })}>{tr("امتحان‌ها", "Exams", "الامتحانات")} {fa(pickedGroups.reduce((count, group) => count + group.exams.length, 0))} ↓</button>
+        </div>
+        <div className="planner-action-buttons">
+          <button className="quick-manual" onClick={showManual}>{tr("افزودن فعالیت دستی", "Add an activity", "إضافة نشاط يدوي")}</button>
+          <button className="restart-selection" onClick={onReset}>{tr("شروع مجدد انتخاب واحد", "Restart course selection", "بدء اختيار المقررات من جديد")}</button>
+          <button className="primary auto-arrange" disabled={scenario.courses.length === 0 || reading || generating} onClick={onGenerate}>{generating ? tr("در حال چیدن…", "Generating…", "جارٍ الترتيب…") : t("چیدن خودکار")}</button>
+          <button className="mobile-board-toggle" aria-controls="course-timetable-preview" aria-expanded={mobileBoard} onClick={() => setMobileBoard(!mobileBoard)}>{mobileBoard ? tr("بازگشت به درس‌ها", "Back to courses", "العودة للمقررات") : tr("نمایش جدول", "Show timetable", "عرض الجدول")}</button>
+        </div>
+      </div>
+      <div className="course-workspace">
       <div className="course-library">
+      <ManualEvents scenario={scenario} dispatch={dispatch} open={manualOpen} onOpenChange={setManualOpen} />
+      <div className="course-catalog" role="region" aria-label={tr("فهرست دروس", "Course catalog", "قائمة المقررات")} tabIndex={0}>
       <div className="card stack">
         <label className="field">
           <span>{t("جست‌وجو در همه دروس (نام، کد یا استاد)")}</span>
@@ -194,10 +223,6 @@ export function Browse({
       )}
       {!found && !reportCodes && department === null && <p className="muted">{t("دانشکده و گروه آموزشی را انتخاب کنید، یا جست‌وجو کنید.")}</p>}
 
-      <div className="card row wrap between gap">
-        <span>{tr("درس‌های انتخاب‌شده", "Selected courses", "المقررات المختارة")}: {fa(scenario.courses.length)} · {faNumber(selectedUnits)} {tr("واحد", "credits", "وحدات")}</span>
-        <button className="primary" disabled={scenario.courses.length === 0 || reading || generating} onClick={onGenerate}>{t("چیدن خودکار")}</button>
-      </div>
       {generating && <ScheduleLoader>{tr("در حال بررسی محدودیت‌ها و چیدن برنامه…", "Checking constraints and building your schedule…", "جارٍ فحص القيود وترتيب جدولك…")}</ScheduleLoader>}
       <ul className="plain courses">
         {list.slice(0, shown).map((c) => (
@@ -210,6 +235,9 @@ export function Browse({
         </button>
       )}
       </div>
+      <Plan index={index} scenario={scenario} dispatch={dispatch} colorOf={colorOf} onBrowse={() => document.querySelector(".course-catalog")?.scrollIntoView({ block: "start" })} />
+      </div>
+      <div className="schedule-column">
       <aside id="course-timetable-preview" className={`browse-board ${mobileBoard ? "mobile-board-open" : ""} ${drag ? "is-dragging" : ""} ${drag?.over ? "drop-hover" : ""}`} data-schedule-drop="">
         <div className="board-heading"><div><span className="eyebrow">{tr("پیش‌نمایش زنده", "Live preview", "معاينة مباشرة")}</span><h2>{t("جدول هفتگی")}</h2></div>
           <span className="credit-total">{faNumber(pickedUnits)} <small>{tr("واحد", "credits", "وحدات")}</small></span></div>
@@ -220,8 +248,12 @@ export function Browse({
         <div className="board-selected">{pickedGroups.map(group => <div key={group.code}><span>{group.name}</span><button className="link" aria-label={tr(`برداشتن ${group.name}`, `Remove ${group.name}`, `إزالة ${group.name}`)} onClick={() => dispatch({ type: "pick", course: group.course, group: null })}>×</button></div>)}</div>
         {dragNotice && <p className="small" role="status">{dragNotice}</p>}
       </aside>
+      <ExamSchedule groups={pickedGroups} colorOf={colorOf} minGapDays={scenario.settings.minExamGapDays} />
+      <Warnings report={report} />
+      <ScheduleExport index={index} scenario={scenario} colorOf={colorOf} />
+      </div>
+      </div>
       {dragNotice && !mobileBoard && <p className="mobile-drag-notice" role="status">{dragNotice}</p>}
-      <button className="mobile-board-toggle" aria-controls="course-timetable-preview" aria-expanded={mobileBoard} onClick={() => setMobileBoard(!mobileBoard)}>{mobileBoard ? tr("بازگشت به درس‌ها", "Back to courses", "العودة للمقررات") : tr("نمایش جدول", "Show timetable", "عرض الجدول")} · {faNumber(pickedUnits)} {tr("واحد", "credits", "وحدات")}</button>
       {drag && createPortal(<>
         <div className="drag-ghost" style={{ left: drag.x + 14, top: drag.y - 20 }}>{dragging?.name}</div>
         <div className={`mobile-drop-target ${drag.over ? "drop-hover" : ""}`} data-schedule-drop="">{tr("برای افزودن اینجا رها کن", "Drop here to add", "أفلت هنا للإضافة")}</div>

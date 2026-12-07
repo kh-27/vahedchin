@@ -25,12 +25,11 @@ export async function openView(page: Page, name: RegExp) {
     return;
   }
   if (await page.getByRole("dialog").isVisible()) await page.getByRole("button",{name:"بستن",exact:true}).click();
-  const details = page.locator(".workspace-more");
-  const isOpen = await details.getAttribute("open") !== null;
-  if (name.test("برنامه") && !isOpen) await details.locator(":scope > summary").click();
-  if (name.test("دروس") && isOpen) await details.locator(":scope > summary").click();
+  const toggle=page.locator('.mobile-board-toggle');
+  await expect(toggle).toBeAttached();
+  if ((name.test('دروس') || name.test('برنامه')) && await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'true') await toggle.click();
 }
-export const arrange = (page: Page) => page.locator(".course-library").getByRole("button", { name: "چیدن خودکار" });
+export const arrange = (page: Page) => page.locator(".planner-actions .auto-arrange");
 
 export async function revealTimetable(page: Page) {
   const toggle = page.locator(".mobile-board-toggle");

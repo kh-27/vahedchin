@@ -13,7 +13,6 @@ import type { TermIndex } from "../app/termIndex";
 import { conflictText, groupTitle, sessionLabel, timesSummary, warningText } from "../lib/labels";
 import { fa, faNumber, faReportTime } from "../lib/text";
 import { download, schedulePng } from "./exportPng";
-import { ExamList } from "./ExamList";
 
 export function Plan({
   index,
@@ -34,15 +33,9 @@ export function Plan({
     [scenario.picks, index],
   );
   const allGroups = useMemo(() => [...picked, ...scenario.manualEvents.map(manualEventGroup)], [picked, scenario.manualEvents]);
-  const report = useMemo(
-    () => findConflicts(allGroups, { minExamGapDays: set.minExamGapDays, blocks: set.blocks }),
-    [allGroups, set.minExamGapDays, set.blocks],
-  );
   let limits: ReturnType<typeof unitLimits> | null = null;
   try { limits = unitLimits({ gpa: set.gpa, standing: set.standing, manualMin: set.manualMin, manualMax: set.manualMax }); } catch { /* Settings shows the invalid range; keep the existing timetable usable. */ }
   const units = picked.reduce((t, g) => t + g.units, 0);
-  const [saving, setSaving] = useState(false);
-  const singleDate = picked.flatMap((g) => g.sessions.filter((s) => s.day === null).map((s) => ({ g, s })));
 
 
   return (
@@ -78,10 +71,17 @@ export function Plan({
         </p>
       </div>
 
-      <ManualEvents scenario={scenario} dispatch={dispatch} />
-      <Warnings report={report} />
+    </section>
+  );
+}
 
-      <div className="card plan-calendar">
+export function ScheduleExport({ index, scenario, colorOf }: { index: TermIndex; scenario: Scenario; colorOf: (course: string) => number }) {
+  const picked = Object.values(scenario.picks).flatMap(code => index.byCode.get(code) ?? []);
+  const allGroups = [...picked, ...scenario.manualEvents.map(manualEventGroup)];
+  const units = picked.reduce((sum, group) => sum + group.units, 0);
+  const [saving, setSaving] = useState(false);
+  const singleDate = picked.flatMap(g => g.sessions.filter(s => s.day === null).map(s => ({g,s})));
+  return (<div className="card plan-calendar">
         <div className="row between wrap gap">
           <h2>{tr("خروجی برنامه", "Schedule export", "تصدير الجدول")}</h2>
           <button
@@ -119,34 +119,37 @@ export function Plan({
             </ul>
           </div>
         )}
-      </div>
-
-      <div className="card">
-        <h2>{t("برنامه امتحانات")}</h2>
-        <ExamList groups={picked} colorOf={colorOf} minGapDays={set.minExamGapDays} />
-      </div>
-    </section>
-  );
+      </div>);
 }
 
-function ManualEvents({ scenario, dispatch }: { scenario: Scenario; dispatch: (a: Action) => void }) {
+export function ManualEvents({ scenario, dispatch, open, onOpenChange }: { scenario: Scenario; dispatch: (a: Action) => void; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [name, setName] = useState("");
   const [day, setDay] = useState<Day>(0);
   const [start, setStart] = useState("08:00");
   const [end, setEnd] = useState("09:00");
   const [place, setPlace] = useState("");
-  return <section className="card stack"><h2>{tr("افزودن فعالیت دستی", "Add a personal activity", "إضافة نشاط يدوي")}</h2>
+  const valid = !!name.trim() && !!start && !!end && start < end;
+  return <section className="card stack manual-events" id="manual-activities">
+    <div className="row between gap"><div><h2>{tr("فعالیت‌های شخصی", "Personal activities", "الأنشطة الشخصية")}</h2><p className="small muted">{tr("کلاس، تمرین، پروژه و کارهای روزانه", "Classes, tutorials, projects and daily tasks", "محاضرات وتمارين ومشاريع ومهام يومية")}</p></div>
+    <button className="secondary small-btn" aria-expanded={open} aria-controls="manual-activity-form" onClick={() => onOpenChange(!open)}>{open ? tr("بستن فرم", "Close form", "إغلاق النموذج") : tr("فعالیت جدید", "New activity", "نشاط جديد")}</button></div>
+    {open && <form id="manual-activity-form" className="stack" onSubmit={e => {
+      e.preventDefault();
+      if (!valid) return;
+      dispatch({ type: "addManualEvent", event: { id: newId(), name: name.trim(), day, start, end, place: place.trim() } });
+      setName(""); setPlace(""); onOpenChange(false);
+    }}>
     <p className="small muted">{tr("حل تمرین، کلاس مازاد یا کار شخصی را به جدول اضافه کنید. این بازه در چیدمان خودکار مسدود می‌شود.", "Add a tutorial, extra class or personal activity. This time is blocked when generating schedules.", "أضف تمريناً أو محاضرة إضافية أو نشاطاً شخصياً. يُحظر هذا الوقت عند إنشاء الجداول.")}</p>
-    <div className="row wrap gap"><label className="field grow"><span>{tr("عنوان", "Title", "العنوان")}</span><input type="text" value={name} onChange={(e) => setName(e.target.value)} /></label>
+    <div className="manual-fields"><label className="field grow"><span>{tr("عنوان", "Title", "العنوان")}</span><input type="text" value={name} onChange={(e) => setName(e.target.value)} /></label>
     <label className="field"><span>{t("روز")}</span><select value={day} onChange={(e) => setDay(Number(e.target.value) as Day)}>{DAY_NAMES.map((d, i) => <option value={i} key={d}>{t(d)}</option>)}</select></label>
     <label className="field"><span>{t("از ساعت")}</span><input type="time" value={start} onChange={(e) => setStart(e.target.value)} /></label><label className="field"><span>{t("تا ساعت")}</span><input type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
     <label className="field grow"><span>{tr("مکان (اختیاری)", "Location (optional)", "المكان (اختياري)")}</span><input type="text" value={place} onChange={(e) => setPlace(e.target.value)} /></label>
-    <button className="secondary" disabled={!name.trim() || !start || !end || start >= end} onClick={() => { dispatch({ type: "addManualEvent", event: { id: newId(), name: name.trim(), day, start, end, place: place.trim() } }); setName(""); setPlace(""); }}>{t("افزودن")}</button></div>
+    <button className="secondary" type="submit" disabled={!valid}>{t("افزودن")}</button></div>
+    </form>}
     <ul className="plain stack">{scenario.manualEvents.map((event) => <li key={event.id} className="row between gap"><span>{event.name} — {t(DAY_NAMES[event.day]!)} {fa(event.start)}–{fa(event.end)} {event.place}</span><button className="link bad-text" onClick={() => dispatch({ type: "removeManualEvent", id: event.id })}>{t("حذف")}</button></li>)}</ul>
   </section>;
 }
 
-function Warnings({ report }: { report: ReturnType<typeof findConflicts> }) {
+export function Warnings({ report }: { report: ReturnType<typeof findConflicts> }) {
   const items = [
     ...report.conflicts.map((c) => ({ bad: true, text: conflictText(c) })),
     ...report.blocked.map((b) => ({ bad: true, text: `${tr("در بازه مسدود", "Blocked time", "وقت محظور")}: ${groupTitle(b.group)} — ${sessionLabel(b.session)}` })),

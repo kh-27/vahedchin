@@ -4,6 +4,7 @@ import { open, openView, revealTimetable } from "./helpers";
 test("manual activities persist and settings expose final semester and instructor choices", async ({ page }) => {
   await open(page);
   await openView(page, /برنامه/);
+  await page.getByRole("button", { name: "افزودن فعالیت دستی", exact: true }).click();
   await page.getByLabel("عنوان", { exact: true }).fill("حل تمرین شخصی");
   await page.getByRole("button", { name: "افزودن", exact: true }).click();
   await revealTimetable(page);

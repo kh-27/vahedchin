@@ -14,7 +14,6 @@ import { Directory118 } from "./Directory118";
 import { loadState, persist, saveState } from "../storage/db";
 import { fa, faReportTime } from "../lib/text";
 import { Browse } from "./Browse";
-import { Plan } from "./Plan";
 import { Results, type GenState } from "./Results";
 import { Settings } from "./Settings";
 
@@ -107,7 +106,6 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
   const [resultOpen, setResultOpen] = useState(false);
   const [applied, setApplied] = useState(false);
   const [scheduleRevision, setScheduleRevision] = useState(0);
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const [mobileBoard, setMobileBoard] = useState(false);
   const dispatch = useCallback((action: Action) => {
     const job = running.current;
@@ -250,15 +248,14 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
       )}
 
       <div className="workspace-view" ref={viewRef}>
-        <div className="workspace-actions"><button onClick={() => {
+        <Browse index={index} scenario={scenario} dispatch={dispatch} faculty={place.faculty}
+          department={place.department} onGenerate={run} generating={gen.status === "running"} scheduleRevision={scheduleRevision} generationApplied={applied}
+          mobileBoard={mobileBoard} onMobileBoardChange={setMobileBoard} onReset={() => {
           if (!window.confirm(tr("انتخاب واحد و جدول این برنامه پاک شود؟", "Clear the selected courses and timetable?", "هل تريد مسح المقررات والجدول؟"))) return;
           const job = running.current; running.current = null; job?.cancel(); setGen({ status: "idle" }); setResultOpen(false);
           dispatch({ type: "resetSelection" });
           setMobileBoard(false);
-        }}>{tr("شروع مجدد انتخاب واحد", "Restart course selection", "بدء اختيار المقررات من جديد")}</button></div>
-        <Browse index={index} scenario={scenario} dispatch={dispatch} faculty={place.faculty}
-          department={place.department} onGenerate={run} generating={gen.status === "running"} scheduleRevision={scheduleRevision} generationApplied={applied}
-          mobileBoard={mobileBoard} onMobileBoardChange={setMobileBoard}
+        }}
           onPlace={(faculty, department) => setPlace({ faculty, department })} />
         {resultOpen && <section className="workspace-results" aria-live="polite">
           {gen.status === "done" && gen.result.results.length > 0 && applied && <p role="status">{tr("برنامه در جدول اعمال شد.", "Schedule applied to timetable.", "تم تطبيق الجدول.")}</p>}
@@ -267,10 +264,7 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
             onApply={groups => { rawDispatch({ type: "applyCombination", groups }); setApplied(true); setScheduleRevision(value => value + 1); }} />
           <button disabled={gen.status === "running"} onClick={() => setResultOpen(false)}>{tr("بستن نتایج", "Close results", "إغلاق النتائج")}</button>
         </section>}
-        <details className="workspace-more" onToggle={e => setDetailsOpen(e.currentTarget.open)}><summary>{tr("جزئیات برنامه و خروجی", "Schedule details and export", "تفاصيل الجدول والتصدير")}</summary>{detailsOpen && <Plan index={index} scenario={scenario} dispatch={dispatch} colorOf={colorOf} onBrowse={() => {
-          setMobileBoard(false);
-          requestAnimationFrame(() => document.querySelector(".course-library")?.scrollIntoView());
-        }} />}</details>
+
       </div>
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)}>
           <Settings key={scenario.id} settings={scenario.settings} dispatch={dispatch} teachers={[...new Set(data.groups.map(g => g.teacher).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fa"))} />

@@ -94,7 +94,7 @@ test("unified planning, generation, reset and recovery", async ({page}) => {
  await page.getByRole("radio",{name:/معدل الف/}).check();
  await expect(page.getByText("واحد مجاز: ۰–۲۴")).toBeVisible();
  await page.getByRole("button",{name:"بستن",exact:true}).click();
- await page.locator(".course-library").getByRole("button",{name:"چیدن خودکار"}).click();
+ await arrange(page).click();
  await expect(page.locator(".board-selected")).toContainText(group.name,{timeout:15000});
  await page.reload(); await expect(page.locator(".board-selected")).toContainText(group.name);
  page.once("dialog", d=>d.accept()); await page.getByRole("button",{name:"شروع مجدد انتخاب واحد"}).click();
@@ -103,6 +103,6 @@ test("unified planning, generation, reset and recovery", async ({page}) => {
  await search.fill(group.course); await page.getByRole("button",{name:"افزودن",exact:true}).first().click();
  await page.locator(".course-title").click();
  await page.getByRole("button",{name:"گذاشتن در جدول"}).first().click();
- await page.locator(".course-library").getByRole("button",{name:"چیدن خودکار"}).click();
+ await arrange(page).click();
  await expect(page.locator(".board-selected")).toContainText(group.name,{timeout:15000});
 });
