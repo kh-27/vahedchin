@@ -1,138 +1,62 @@
+import { useEffect, useState } from "react";
 import { ScheduleLoader } from "./ScheduleLoader";
 import { t, tr } from "../lib/i18n";
-/** FR-30..FR-34: generated combinations, best first, with each preference's share. */
-
-import { useState } from "react";
 import { findConflicts } from "../core/conflict";
-import { conflictText } from "../lib/labels";
+import { conflictText, explanationText } from "../lib/labels";
 import type { Group } from "../core/types";
 import type { TermIndex } from "../app/termIndex";
-import type { WorkerResult } from "../worker/generate.worker";
-import { explanationText } from "../lib/labels";
-import { fa, faNumber } from "../lib/text";
+import type { PlanningMode, WorkerResult } from "../worker/generate.worker";
+import { fa, faDate, faNumber } from "../lib/text";
+import { criterionName, displayScore, scoreBand, scoreLabel } from "../lib/scorePresentation";
 import { WeekGrid } from "./WeekGrid";
+import { ExamList } from "./ExamList";
 
-export type GenState =
-  | { status: "idle" }
-  | { status: "running"; startedAt: number }
-  | { status: "done"; result: WorkerResult }
-  | { status: "error"; message: string };
-
-const PARTS: Record<string, string> = {
-  days: "روزها",
-  earlyDays: "کلاس صبح زود",
-  idleHours: "ساعت خالی",
-  otherTeachers: "استاد غیرترجیحی",
-  examCloseness: "نزدیکی امتحان",
-};
-
-const PAGE = 20;
-
-export function Results({
-  gen,
-  index,
-  colorOf,
-  onCancel,
-  onRun,
-  onApply,
-  canRun,
-  manualGroups,
-}: {
-  gen: GenState;
-  index: TermIndex;
-  colorOf: (course: string) => number;
-  onCancel: () => void;
-  onRun: () => void;
-  onApply: (groups: Group[]) => void;
-  canRun: boolean;
-  manualGroups: Group[];
+export type GenState = {status:"idle"} | {status:"running";startedAt:number} | {status:"done";result:WorkerResult} | {status:"error";message:string};
+const PAGE=20;
+export function Results({gen,index,colorOf,onCancel,onRun,onApply,canRun,manualGroups,mode,selectedCodes}: {
+  gen:GenState;index:TermIndex;colorOf:(course:string)=>number;onCancel:()=>void;onRun:()=>void;onApply:(groups:Group[])=>void;canRun:boolean;manualGroups:Group[];mode:PlanningMode;selectedCodes:string[];
 }) {
-  const [shown, setShown] = useState(PAGE);
-  const [open, setOpen] = useState<number | null>(null);
-
-  if (gen.status === "idle") {
-    return (
-      <section className="card stack">
-        <p>{t("برای چیدن خودکار، دروس را به برنامه اضافه کنید و ترجیحات را در «تنظیمات» تعیین کنید.")}</p>
-        <button className="primary" disabled={!canRun} onClick={onRun}>
-          {t("چیدن خودکار")}
-        </button>
-      </section>
-    );
-  }
-  if (gen.status === "running") {
-    return (
-      <section className="card stack" aria-busy="true">
-        <ScheduleLoader>{tr("در حال ساختن ترکیب‌ها…", "Generating schedules…", "جارٍ إنشاء الجداول…")}</ScheduleLoader>
-        <button className="secondary" onClick={onCancel}>
-          {t("لغو")}
-        </button>
-      </section>
-    );
-  }
-  if (gen.status === "error") {
-    return (
-      <section className="card stack">
-        <p className="bad-text">{tr("خطا در چیدن برنامه:", "Schedule generation error:", "خطأ في إنشاء الجدول:")} {gen.message}</p>
-        <button className="primary" onClick={onRun}>
-          {t("دوباره")}
-        </button>
-      </section>
-    );
-  }
-
-  const r = gen.result;
-  const name = (course: string) => `${fa(index.courses.get(course)?.name ?? course)} (${fa(course)})`;
-  return (
-    <section className="stack">
-      <div className="card stack">
-        <div className="row between wrap gap">
-          <p>
-            {r.total === 0
-              ? t("هیچ ترکیب معتبری پیدا نشد.")
-              : `${fa(r.total.toLocaleString("en-US"))} ${tr("ترکیب معتبر", "valid combinations", "جدول صالح")}${r.truncated ? `; ${tr("نمایش برترین‌ها", "top results shown", "عرض أفضل النتائج")}: ${fa(r.results.length)}` : ""}.`}
-            {!r.complete && tr(" جست‌وجو کامل نشد.", " Search was incomplete.", " لم يكتمل البحث.")}
-          </p>
-          <button className="secondary" onClick={onRun}>
-            {t("چیدن دوباره")}
-          </button>
+  const [shown,setShown]=useState(PAGE);
+  const [open,setOpen]=useState<number|null>(null);
+  useEffect(()=>{if(gen.status==="done"){setShown(gen.result.mode==="smart"?5:PAGE);setOpen(null);}},[gen]);
+  if(gen.status==="idle") return <section className="card stack"><p>{tr("درس‌ها و ترجیحات را بررسی کنید و برنامه بسازید.","Review your courses and preferences, then generate a schedule.","راجع المقررات والتفضيلات وأنشئ جدولاً.")}</p><button className="primary" disabled={!canRun} onClick={onRun}>{mode==="smart"?tr("انتخاب واحد هوشمند","Smart course selection","اختيار المقررات الذكي"):t("چیدن خودکار")}</button></section>;
+  if(gen.status==="running") return <section className="card stack" aria-busy="true"><ScheduleLoader>{mode==="smart"?tr("در حال انتخاب درس‌های مجاز، بیشینه‌سازی واحد و امتیازدهی…","Selecting eligible courses, maximizing credits and scoring…","جارٍ اختيار المقررات المسموحة وتعظيم الوحدات وتقييمها…"):tr("در حال ساختن ترکیب‌ها و محاسبهٔ تطابق…","Generating and scoring schedules…","جارٍ إنشاء الجداول وتقييم التطابق…")}</ScheduleLoader><button onClick={onCancel}>{t("لغو")}</button></section>;
+  if(gen.status==="error") return <section className="card stack"><p className="bad-text">{tr("خطا در چیدن برنامه:","Schedule generation error:","خطأ في إنشاء الجدول:")} {gen.message}</p><button className="primary" onClick={onRun}>{t("دوباره")}</button></section>;
+  const r=gen.result, smart=r.mode==="smart";
+  const name=(course:string)=>fa(index.courses.get(course)?.name??course)+" ("+fa(course)+")";
+  const activeKey=[...selectedCodes].sort().join("|");
+  const compact=r.results.reduce((best,res,i,all)=>res.metrics.idleHours<all[best]!.metrics.idleHours?i:best,0);
+  const balanced=r.results.reduce((best,res,i,all)=>res.metrics.imbalance<all[best]!.metrics.imbalance?i:best,0);
+  return <section className="stack result-list">
+    <div className="card stack result-summary">
+      <div className="row between wrap gap"><h2>{smart?tr("پیشنهادهای انتخاب واحد هوشمند","Smart course suggestions","اقتراحات المقررات الذكية"):tr("ترکیب‌های درس‌های انتخابی شما","Your course combinations","تركيبات مقرراتك المختارة")}</h2><button className="secondary" onClick={onRun}>{smart?tr("پیشنهاد دوباره","Find suggestions again","إعادة الاقتراح"):t("چیدن دوباره")}</button></div>
+      <p>{r.total===0?t("هیچ ترکیب معتبری پیدا نشد."):fa(r.total.toLocaleString("en-US"))+" "+tr("ترکیب معتبر","valid combinations","جدول صالح")+(r.truncated?"؛ "+tr("نمایش برترین‌ها","top results shown","عرض أفضل النتائج")+": "+fa(r.results.length):"") + "."}</p>
+      {smart&&r.total>0&&<p>{r.complete?tr("بیشترین واحد معتبر:","Maximum valid credits:","أقصى وحدات صالحة:"):tr("بیشترین واحد پیدا‌شده:","Highest credit load found:","أعلى عدد وحدات تم إيجاده:")} <strong>{faNumber(r.bestUnits)}</strong> · {tr("بر اساس درس‌های مجاز گزارش گلستان؛ تا انتخاب شما جدول تغییر نمی‌کند.","Based on eligible courses in your Golestan report. Choose a suggestion to apply it.","استناداً إلى المقررات المسموحة في تقرير گلستان؛ اختر اقتراحاً لتطبيقه.")}</p>}
+      {!r.complete&&<p className="warn-text">{tr("جست‌وجو کامل نشد. نتایج معتبرند، اما بهینه‌بودن نهایی تضمین نشده است.","Search was incomplete. Suggestions are valid, but optimality is not established.","لم يكتمل البحث. الاقتراحات صالحة، لكن لم يثبت أنها الأفضل نهائياً.")}</p>}
+      {r.explanation&&<p className="warn-text">{explanationText(r.explanation,name)}</p>}
+      <p className="muted small">{tr("امتیاز ۱ تا ۱۰؛ بیشتر یعنی تطابق بهتر. زمان محاسبه:","Scores 1–10; higher means a better match. Calculation time:","الدرجة من ١ إلى ١٠؛ الأعلى أفضل تطابقاً. وقت الحساب:")} {fa(Math.round(r.ms))} {tr("میلی‌ثانیه.","ms.","مللي ثانية.")}</p>
+    </div>
+    <ol className="plain stack combinations">{r.results.slice(0,shown).map((res,i)=>{
+      const groups=res.codes.flatMap(code=>index.byCode.get(code)??[]);
+      const conflicts=findConflicts([...groups,...manualGroups]).conflicts;
+      const isActive=[...res.codes].sort().join("|")===activeKey;
+      const firstExam=groups.flatMap(g=>g.exams).sort((a,b)=>a.date.localeCompare(b.date))[0];
+      const band=scoreBand(res.score);
+      const previewColor = smart ? (course:string)=>Math.max(0,groups.findIndex(g=>g.course===course)) : colorOf;
+      return <li key={res.codes.join("|")} className={"card stack combination-card"+(isActive?" is-applied":"")} data-score={res.score} data-codes={res.codes.join("|")}>
+        <div className="combination-head">
+          <div className="combination-badges"><span className="combination-number">{tr("ترکیب","Combination","الجدول")} {fa(i+1)}</span><div className={"combination-score score-"+band}><span>{tr("امتیاز تطابق","Match score","درجة التطابق")}</span><strong>{faNumber(displayScore(res.score))} <small>{tr("از ۱۰","/ 10","من ١٠")}</small></strong><span>{scoreLabel(res.score)}</span></div><span className="combination-units">{faNumber(res.units)} {tr("واحد","credits","وحدات")}</span></div>
+          <button className="primary apply-combination" onClick={()=>onApply(groups)}>{smart?tr("اعمال این برنامه","Apply this schedule","تطبيق هذا الجدول"):t("انتخاب این برنامه")}</button>
         </div>
-        {r.explanation && <p className="warn-text">{explanationText(r.explanation, name)}</p>}
-        <p className="muted small">{tr("امتیاز کمتر بهتر است. زمان محاسبه:", "Lower scores are better. Calculation time:", "الدرجة الأقل أفضل. وقت الحساب:")} {fa(Math.round(r.ms))} {tr("میلی‌ثانیه.", "ms.", "مللي ثانية.")}</p>
-      </div>
-
-      <ol className="plain stack">
-        {r.results.slice(0, shown).map((res, i) => {
-          const groups = res.codes.map((c) => index.byCode.get(c)).filter((g): g is Group => g !== undefined);
-          return (
-            <li key={i} className="card stack">
-              <div className="row between wrap gap">
-                <button className="link" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
-                  <strong>
-                    {tr("ترکیب", "Combination", "الجدول")} {fa(i + 1)}، {tr("امتیاز", "score", "الدرجة")} {faNumber(Math.round(res.score * 10) / 10)}، {faNumber(res.units)} {tr("واحد", "credits", "وحدات")}
-                  </strong>
-                </button>
-                <button className="primary small-btn" onClick={() => onApply(groups)}>
-                  {t("انتخاب این برنامه")}
-                </button>
-              </div>
-              <p className="small muted">
-                {Object.entries(res.parts)
-                  .filter(([, v]) => v !== 0)
-                  .map(([k, v]) => `${t(PARTS[k] ?? k)}: ${faNumber(Math.round(v * 10) / 10)}`)
-                  .join("، ") || t("بدون جریمه")}
-              </p>
-              <p className="small">{groups.map((g) => `${fa(g.name)} (${fa(g.group)})`).join("، ")}</p>
-              {open === i && <><WeekGrid groups={[...groups, ...manualGroups]} colorOf={colorOf} />{findConflicts([...groups, ...manualGroups]).conflicts.map((conflict, n) => <p className="bad-text small" key={n}>{conflictText(conflict)}</p>)}</>}
-            </li>
-          );
-        })}
-      </ol>
-      {r.results.length > shown && (
-        <button className="secondary wide" onClick={() => setShown(shown + PAGE)}>
-          {t("ترکیب‌های بیشتر")}
-        </button>
-      )}
-    </section>
-  );
+        {isActive&&<p className="small applied-label" role="status">{tr("این ترکیب در جدول فعال است.","This combination is active in your timetable.","هذا الجدول مطبق حالياً.")}</p>}
+        {smart&&<div className="suggestion-tags">{i===0&&<span>{tr("بیشترین واحد · بهترین تطابق","Most credits · best match","أكثر وحدات · أفضل تطابق")}</span>}{i===compact&&<span>{tr("فشرده‌ترین پیشنهاد","Most compact suggestion","الاقتراح الأكثر تقارباً")}</span>}{i===balanced&&<span>{tr("متعادل‌ترین پیشنهاد","Most balanced suggestion","الاقتراح الأكثر توازناً")}</span>}</div>}
+        <div className="combination-metrics"><span>{fa(res.metrics.days)} {tr("روز حضور","campus days","أيام حضور")}</span><span>{tr("ساعت خالی:","Idle hours:","ساعات الفراغ:")} {faNumber(Math.round(res.metrics.idleHours*10)/10)}</span><span className={conflicts.length?"bad-text":""}>{tr("تداخل:","Conflicts:","التعارضات:")} {fa(conflicts.length)}</span><span>{tr("امتحان:","Exams:","الامتحانات:")} {fa(groups.reduce((sum,g)=>sum+g.exams.length,0))}{firstExam?" · "+faDate(firstExam.date):""}</span></div>
+        <ul className="plain combination-courses">{groups.map(g=><li key={g.code}><strong>{fa(g.name)}</strong><span>{tr("گروه","Group","المجموعة")} {fa(g.group)} · {fa(g.teacher||tr("استاد اعلام نشده","Instructor TBA","الأستاذ غير معلن"))}</span></li>)}</ul>
+        <details className="score-details"><summary>{tr("جزئیات امتیاز","Score details","تفاصيل التقييم")}</summary><p className="small muted">{tr("۱ امتیاز پایه + ۹ × میانگین وزنی تطابق معیارها. هر معیار از ۱ تا ۱۰ است؛ معیار با وزن صفر اثری ندارد.","1 baseline point + 9 × weighted mean of normalized criteria. Criteria are rated 1–10; zero weight means no effect.","نقطة أساسية + ٩ × المتوسط الموزون للتطابق. كل معيار من ١ إلى ١٠؛ الوزن صفر لا يؤثر.")}</p><table><thead><tr><th>{tr("معیار","Criterion","المعيار")}</th><th>{tr("وزن","Weight","الوزن")}</th><th>{tr("تطابق /۱۰","Match /10","التطابق /١٠")}</th><th>{tr("سهم نهایی","Contribution","المساهمة")}</th></tr></thead><tbody>{res.criteria.map(c=><tr key={c.key}><th>{criterionName(c.key)}</th><td>{faNumber(c.weight)}</td><td>{faNumber(displayScore(c.quality))}</td><td>{faNumber(Math.round(c.contribution*100)/100)}</td></tr>)}</tbody></table></details>
+        <button className="link combination-preview" aria-expanded={open===i} onClick={()=>setOpen(open===i?null:i)}>{tr("پیش‌نمایش جدول و امتحان‌ها","Preview timetable and exams","معاينة الجدول والامتحانات")}</button>
+        {open===i&&<div className="combination-preview-content"><WeekGrid groups={[...groups,...manualGroups]} colorOf={previewColor}/><h3>{t("برنامه امتحانات")}</h3><ExamList groups={groups} colorOf={previewColor} minGapDays={null}/>{conflicts.map((c,n)=><p className="bad-text small" key={n}>{conflictText(c)}</p>)}</div>}
+      </li>;
+    })}</ol>
+    {r.results.length>shown&&<button className="secondary wide" onClick={()=>setShown(shown+PAGE)}>{t("ترکیب‌های بیشتر")}</button>}
+  </section>;
 }

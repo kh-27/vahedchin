@@ -2,6 +2,7 @@
 
 export * from "./conflict";
 export * from "./generate";
+export * from "./smart";
 export * from "./rules";
 export { DEFAULT_PREFERENCES, EXAM_WINDOW_DAYS, type Features, type Preferences, type ScoreParts } from "./score";
 export * from "./time";

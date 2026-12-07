@@ -94,7 +94,7 @@ export type Action =
   | { type: "toggleExcluded"; course: string; code: string }
   | { type: "setLocked"; course: string; code: string | null }
   | { type: "pick"; course: string; group: Group | null }
-  | { type: "applyCombination"; groups: Group[] }
+  | { type: "applyCombination"; groups: Group[]; replaceCourses?: boolean }
   | { type: "clearPicks" }
   | { type: "acceptChanges"; groups: Group[] }
   | { type: "settings"; patch: Partial<Settings> }
@@ -187,6 +187,9 @@ export function reducer(state: AppState, action: Action): AppState {
     case "applyCombination":
       return update(state, (s) => ({
         ...s,
+        courses: action.replaceCourses
+          ? action.groups.map(g => s.courses.find(c => c.course === g.course) ?? {course:g.course,required:true,excluded:[],locked:null})
+          : [...s.courses, ...action.groups.filter(g=>!s.courses.some(c=>c.course===g.course)).map(g=>({course:g.course,required:true,excluded:[],locked:null}))],
         picks: Object.fromEntries(action.groups.map((g) => [g.course, g.code])),
         snapshot: Object.fromEntries(action.groups.map((g) => [g.code, fingerprint(g)])),
       }));
@@ -256,6 +259,18 @@ export function generateInput(s: Scenario, groups: readonly Group[]): GenerateIn
     excludedTeachers: set.excludedTeachers,
     preferences: set.prefs,
   };
+}
+
+/** Report 211/212 is the eligible-course authority, as confirmed for this university. */
+export function smartInput(s: Scenario, groups: readonly Group[]): GenerateInput {
+  const allowed = new Set(s.reportGroups ?? []);
+  const eligible = groups.filter(group=>allowed.has(group.code));
+  if (!eligible.length) throw new Error("report_required");
+  const courses: ScenarioCourse[] = [...new Set(eligible.map(group=>group.course))].map(course=>{
+    const current=s.courses.find(c=>c.course===course);
+    return {course,required:!!current?.locked,excluded:current?.excluded ?? [],locked:current?.locked ?? null};
+  });
+  return generateInput({...s,courses},eligible);
 }
 
 export interface PickProblem {
@@ -367,6 +382,10 @@ export function normalizeScenario(x: unknown): Scenario | null {
         teacher: weight("teacher"),
         preferredTeachers: Array.isArray(prefs.preferredTeachers) ? prefs.preferredTeachers.filter((t): t is string => typeof t === "string") : [],
         examSpacing: weight("examSpacing"),
+        balance: weight("balance"),
+        credits: weight("credits"),
+        dayPreference: weight("dayPreference"),
+        preferredDays: Array.isArray(prefs.preferredDays) ? prefs.preferredDays.filter((d): d is number => Number.isInteger(d) && Number(d)>=0 && Number(d)<=6) : [],
       },
     },
     updatedAt: typeof x.updatedAt === "number" ? x.updatedAt : Date.now(),

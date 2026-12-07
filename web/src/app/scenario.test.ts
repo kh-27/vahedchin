@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import { exam, group, session } from "../core/test-utils";
-import { active, fingerprint, generateInput, initialState, pickProblems, reducer, type Action, type AppState } from "./scenario";
+import { active, smartInput, fingerprint, generateInput, initialState, pickProblems, reducer, type Action, type AppState } from "./scenario";
 
 const run = (actions: Action[], start: AppState = initialState("4051")) => actions.reduce(reducer, start);
 const g1 = group("1000001_01", [session(0, "08:00", "10:00")], [exam("1405/10/20", "08:00", "10:00")]);
@@ -61,6 +61,19 @@ describe("FR-71 changed data", () => {
 });
 
 describe("settings and several scenarios", () => {
+  it("applying report suggestions replaces choices atomically and preserves report/settings", () => {
+    let state=run([{type:"addCourse",course:"9999999"},{type:"setReportGroups",codes:[g1.code,h1.code]}]);
+    const before=active(state);
+    state=reducer(state,{type:"applyCombination",groups:[g1,h1],replaceCourses:true});
+    expect(active(state).courses.map(c=>c.course)).toEqual([g1.course,h1.course]);
+    expect(active(state).picks).toEqual({[g1.course]:g1.code,[h1.course]:h1.code});
+    expect(active(state).snapshot[g1.code]).toBeDefined();
+    expect(active(state).reportGroups).toEqual(before.reportGroups);
+    expect(active(state).settings).toBe(before.settings);
+    state=reducer(state,{type:"applyCombination",groups:[g2]});
+    expect(active(state).courses).toHaveLength(2);
+    expect(active(state).picks).toEqual({[g2.course]:g2.code});
+  });
   it("restarts only the current selection and retains the report, settings and other scenarios", () => {
     let state = run([
       { type: "pick", course: g1.course, group: g1 },
@@ -149,4 +162,14 @@ describe("report 212 group filter", () => {
 test("excellent standing passes the 24-credit limit to the generator", () => {
   const state = run([{ type: "settings", patch: { standing: "excellent", gpa: null, manualMax: null } }]);
   expect(generateInput(active(state), []).limits.max).toBe(24);
+});
+
+test("smart input requires a confirmed eligible report and cannot include unrelated courses",()=>{
+ const base=active(initialState("4051"));
+ expect(()=>smartInput(base,[g1,g2,h1])).toThrow("report_required");
+ const state=run([{type:"setReportGroups",codes:[g2.code]},{type:"setLocked",course:g2.course,code:g2.code}]);
+ const input=smartInput(active(state),[g1,g2,h1]);
+ expect(input.groups.map(g=>g.code)).toEqual([g2.code]);
+ expect(input.courses.map(c=>c.course)).toEqual([g2.course]);
+ expect(()=>smartInput({...base,reportGroups:["9999999_99"]},[g1])).toThrow("report_required");
 });

@@ -19,6 +19,7 @@ import { fa, faNumber, latinDigits } from "../lib/text";
 import { GroupDetails } from "./GroupDetails";
 import { ManualEvents, Plan, ScheduleExport, Warnings } from "./Plan";
 import { ExamSchedule } from "./ExamList";
+import type { PlanningMode } from "../worker/generate.worker";
 
 const PAGE = 40;
 
@@ -30,6 +31,8 @@ export function Browse({
   department,
   onPlace,
   onGenerate,
+  onSmart,
+  generationMode,
   onReset,
   generating,
   scheduleRevision,
@@ -43,6 +46,8 @@ export function Browse({
   faculty: string;
   department: number | null;
   onGenerate: () => void;
+  onSmart: () => void;
+  generationMode: PlanningMode;
   onReset: () => void;
   generating: boolean;
   scheduleRevision: number;
@@ -123,7 +128,8 @@ export function Browse({
         <div className="planner-action-buttons">
           <button className="quick-manual" onClick={showManual}>{tr("افزودن فعالیت دستی", "Add an activity", "إضافة نشاط يدوي")}</button>
           <button className="restart-selection" onClick={onReset}>{tr("شروع مجدد انتخاب واحد", "Restart course selection", "بدء اختيار المقررات من جديد")}</button>
-          <button className="primary auto-arrange" disabled={scenario.courses.length === 0 || reading || generating} onClick={onGenerate}>{generating ? tr("در حال چیدن…", "Generating…", "جارٍ الترتيب…") : t("چیدن خودکار")}</button>
+          <button className="primary auto-arrange" title={tr("چیدن درس‌هایی که خودتان انتخاب کرده‌اید", "Arrange the courses you selected", "ترتيب المقررات التي اخترتها")} disabled={scenario.courses.length === 0 || reading || generating} onClick={onGenerate}>{generating && generationMode === "arrange" ? tr("در حال چیدن…", "Generating…", "جارٍ الترتيب…") : t("چیدن خودکار")}</button>
+          <button className="smart-enroll secondary" disabled={!reportCodes?.size || reading || generating} title={reportCodes?.size ? tr("پیشنهاد درس و گروه از درس‌های مجاز گزارش؛ ابتدا پیش‌نمایش، سپس اعمال", "Suggest eligible courses from your report; preview before applying", "اقتراح مقررات مسموحة من التقرير؛ معاينة ثم تطبيق") : tr("ابتدا گزارش ۲۱۱ یا ۲۱۲ را وارد و تأیید کنید", "Import and confirm report 211 or 212 first", "استورد تقرير ٢١١ أو ٢١٢ وأكده أولاً")} onClick={onSmart}>{generating && generationMode === "smart" ? tr("در حال پیشنهاد…", "Finding suggestions…", "جارٍ الاقتراح…") : tr("انتخاب واحد هوشمند", "Smart course selection", "اختيار المقررات الذكي")}</button>
           <button className="mobile-board-toggle" aria-controls="course-timetable-preview" aria-expanded={mobileBoard} onClick={() => setMobileBoard(!mobileBoard)}>{mobileBoard ? tr("بازگشت به درس‌ها", "Back to courses", "العودة للمقررات") : tr("نمایش جدول", "Show timetable", "عرض الجدول")}</button>
         </div>
       </div>
@@ -214,6 +220,7 @@ export function Browse({
         </details>
         {reading && <ScheduleLoader>{tr("در حال خواندن گروه‌های درسی از گزارش…", "Reading course groups from the report…", "جارٍ قراءة مجموعات المقررات من التقرير…")}</ScheduleLoader>}
         {reportCodes && <ReportMatches codes={scenario.reportSourceCodes ?? scenario.reportGroups!} index={index} legacy={!scenario.reportSourceCodes} />}
+        {reportCodes && <p className="small muted">{tr("انتخاب واحد هوشمند از همین درس‌های مجازِ گزارش پیشنهاد می‌سازد؛ فقط پس از انتخاب شما اعمال می‌شود.", "Smart selection uses the eligible courses in this report. Your confirmation applies a suggestion.", "يستخدم الاختيار الذكي المقررات المسموحة في التقرير، ولا يطبق الاقتراح إلا بعد اختيارك.")}</p>}
         {reportMessage && <p role="status" className="small">{reportMessage}</p>}{reportCodes && <div className="row wrap gap"><span>{tr("فیلتر گزارش فعال است", "Report filter is active", "تصفية التقرير مفعّلة")}</span><button className="secondary small-btn" onClick={() => { dispatch({ type: "setReportGroups", codes: null }); setReportMessage(""); }}>{tr("حذف فیلتر", "Clear filter", "إزالة التصفية")}</button></div>}
       </div>
       {found && (

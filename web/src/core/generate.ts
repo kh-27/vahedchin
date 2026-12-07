@@ -12,11 +12,14 @@ import {
   idleSlotsWith,
   popcount,
   profile,
-  scoreOf,
+  compileScorer,
+  loadImbalance,
   weigh,
   type GroupProfile,
   type Preferences,
   type ScoreParts,
+  type CriterionScore,
+  type Features,
 } from "./score";
 import type { Group } from "./types";
 
@@ -43,6 +46,8 @@ export interface GenerateInput {
   preferences?: Partial<Preferences>;
   /** FR-32, default 500. */
   maxResults?: number;
+  /** Smart mode maximizes credits before comparing quality; only maximal-credit schedules are counted. */
+  maximizeUnits?: boolean;
   /** Stop after visiting this many search nodes (safety net). */
   maxNodes?: number;
   /** Polled during the search; return true to stop (FR-34). */
@@ -54,6 +59,8 @@ export interface Ranked {
   units: number;
   score: number;
   parts: ScoreParts;
+  criteria: CriterionScore[];
+  metrics: Features;
 }
 
 export type Explanation =
@@ -65,7 +72,7 @@ export type Explanation =
   | { kind: "combination" };
 
 export interface GenerateResult {
-  /** Best combinations, lowest score first, at most maxResults. Equal scores keep search order. */
+  /** Best combinations, highest score first, at most maxResults. Equal scores keep search order. */
   results: Ranked[];
   /** Number of valid combinations found. */
   total: number;
@@ -94,6 +101,8 @@ interface Slot {
 
 export function generate(input: GenerateInput): GenerateResult {
   const prefs: Preferences = { ...DEFAULT_PREFERENCES, ...input.preferences };
+  const scoreOf = compileScorer(prefs, input.limits.max);
+  const outsideMask = prefs.preferredDays.length ? ~prefs.preferredDays.reduce((mask,d)=>mask | (1 << d),0) : 0;
   const maxResults = input.maxResults ?? DEFAULT_MAX_RESULTS;
   const maxNodes = input.maxNodes ?? DEFAULT_MAX_NODES;
   const { min, max } = input.limits;
@@ -127,7 +136,7 @@ export function generate(input: GenerateInput): GenerateResult {
   }
 
   // Required courses first, fewest candidates first: prunes earliest.
-  slots.sort((a, b) => Number(b.choice.required) - Number(a.choice.required) || a.candidates.length - b.candidates.length);
+  slots.sort((a, b) => Number(b.choice.required) - Number(a.choice.required) || (input.maximizeUnits ? b.maxUnits-a.maxUnits : 0) || a.candidates.length - b.candidates.length);
 
   const requiredMin = slots.filter((s) => s.choice.required).reduce((t, s) => t + s.minUnits, 0);
   if (requiredMin > max) return empty({ kind: "required_over_max", minUnits: requiredMin, max });
@@ -169,6 +178,8 @@ export function generate(input: GenerateInput): GenerateResult {
   let idle = 0; // idle slots, all days
   let others = 0;
   let closeness = 0;
+  const loads = new Int32Array(7);
+  let loadSquares = 0, minutes = 0, examCount = 0, examPairs = 0;
   // Exam closeness of each last-level candidate to the chosen groups (only those are kept).
   const lastCandidates = slots.length > 0 ? slots[slots.length - 1]!.candidates : [];
   const closeToChosen = new Int32Array(n);
@@ -203,6 +214,8 @@ export function generate(input: GenerateInput): GenerateResult {
       idle += now - idleOfDay[d]!;
       idleOfDay[d] = now;
     }
+    p.days.forEach((d,k)=>{ const m=p.loads[k]!; loadSquares += 2*loads[d]!*m+m*m; loads[d]! += m; });
+    minutes += p.minutes; examPairs += examCount*p.examDays.length; examCount += p.examDays.length;
     others += p.otherTeacher;
     for (const j of chosen) closeness += close[c * n + j]!;
     for (const x of lastCandidates) closeToChosen[x]! += close[x * n + c]!;
@@ -217,6 +230,8 @@ export function generate(input: GenerateInput): GenerateResult {
     for (const x of lastCandidates) closeToChosen[x]! -= close[x * n + c]!;
     for (const j of chosen) closeness -= close[c * n + j]!;
     others -= p.otherTeacher;
+    examCount -= p.examDays.length; examPairs -= examCount*p.examDays.length; minutes -= p.minutes;
+    p.days.forEach((d,k)=>{const m=p.loads[k]!; loads[d]! -= m; loadSquares -= 2*loads[d]!*m+m*m;});
     for (let k = p.days.length - 1; k >= 0; k--) {
       const d = p.days[k]!;
       const at = d * W;
@@ -231,16 +246,20 @@ export function generate(input: GenerateInput): GenerateResult {
   };
 
   const record = (score: number, units: number) => {
+    if (input.maximizeUnits) {
+      if (units <= 0 || units < bestUnits) return;
+      if (units > bestUnits) { heap.clear(); total=0; }
+    }
     total++;
     if (units > bestUnits) bestUnits = units;
     if (maxResults === 0 || !heap.accepts(score)) return;
     const groups = chosen.map((i) => pool[i]!);
-    const { parts } = weigh(features(chosen.map((i) => profiles[i]!)), prefs);
-    heap.push({ score, seq: total, ranked: { groups, units, score, parts } });
+    const { parts, criteria, metrics } = weigh(features(chosen.map((i) => profiles[i]!)), prefs, max);
+    heap.push({ score, seq: total, ranked: { groups, units, score, parts, criteria, metrics } });
   };
 
   const leaf = (units: number) =>
-    record(scoreOf(prefs, popcount(dayMask), popcount(earlyMask), (idle * SLOT_MINUTES) / 60, others, closeness), units);
+    record(scoreOf(popcount(dayMask), popcount(earlyMask), (idle * SLOT_MINUTES) / 60, others, closeness, chosen.length, examPairs, minutes/60, loadImbalance(minutes,loadSquares,popcount(dayMask)), popcount(dayMask & outsideMask), units), units);
 
   // The last level holds almost all leaves: score each candidate from the
   // current state without the save/restore work of take/untake.
@@ -251,8 +270,10 @@ export function generate(input: GenerateInput): GenerateResult {
       if (blockedBy[c]! > 0 || u > max || u < min) continue;
       const p = profiles[c]!;
       let idleNow = idle;
+      let squaresNow = loadSquares;
       for (let k = 0; k < p.days.length; k++) {
         const d = p.days[k]!;
+        const m=p.loads[k]!; squaresNow += 2*loads[d]!*m+m*m;
         idleNow +=
           dayMask & (1 << d)
             ? idleSlotsWith(busy, d * W, p.slots[k]!, Math.min(busyLo[d]!, p.wordLo[k]!), Math.max(busyHi[d]!, p.wordHi[k]!)) -
@@ -260,14 +281,15 @@ export function generate(input: GenerateInput): GenerateResult {
             : p.idleAlone[k]!;
       }
       const score = scoreOf(
-        prefs,
         popcount(dayMask | p.dayMask),
         popcount(earlyMask | p.earlyMask),
         (idleNow * SLOT_MINUTES) / 60,
         others + p.otherTeacher,
         closeness + closeToChosen[c]!,
+        chosen.length+1, examPairs+examCount*p.examDays.length, (minutes+p.minutes)/60,
+        loadImbalance(minutes+p.minutes,squaresNow,popcount(dayMask|p.dayMask)), popcount((dayMask|p.dayMask)&outsideMask), u,
       );
-      if (maxResults > 0 && heap.accepts(score)) {
+      if (input.maximizeUnits || (maxResults > 0 && heap.accepts(score))) {
         chosen.push(c);
         record(score, u);
         chosen.pop();
@@ -294,7 +316,7 @@ export function generate(input: GenerateInput): GenerateResult {
 
   const visit = (depth: number, units: number): void => {
     if (!tick()) return;
-    if (units + restMax[depth]! < min) return;
+    if (units + restMax[depth]! < min || (input.maximizeUnits && units+restMax[depth]! < bestUnits)) return;
     if (depth === slots.length) {
       leaf(units);
       return;
@@ -369,17 +391,18 @@ interface Entry {
 }
 
 function worse(a: Entry, b: Entry): boolean {
-  return a.score > b.score || (a.score === b.score && a.seq > b.seq);
+  return a.score < b.score || (a.score === b.score && a.seq > b.seq);
 }
 
 /** Keeps the best `cap` entries; the root is the worst kept. */
 class WorstFirstHeap {
   private readonly items: Entry[] = [];
   constructor(private readonly cap: number) {}
+  clear(): void { this.items.length = 0; }
 
   /** A later entry with an equal score never displaces a kept one. */
   accepts(score: number): boolean {
-    return this.items.length < this.cap || score < this.items[0]!.score;
+    return this.items.length < this.cap || score > this.items[0]!.score;
   }
 
   push(e: Entry): void {
@@ -410,6 +433,6 @@ class WorstFirstHeap {
   }
 
   sorted(): Entry[] {
-    return [...this.items].sort((x, y) => x.score - y.score || x.seq - y.seq);
+    return [...this.items].sort((x, y) => y.score - x.score || x.seq - y.seq);
   }
 }

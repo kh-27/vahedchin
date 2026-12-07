@@ -1,7 +1,6 @@
 /** Runs the generator in a Web Worker (FR-34). */
 
-import type { GenerateInput } from "../core/generate";
-import type { WorkerResult } from "../worker/generate.worker";
+import type { WorkerInput, WorkerResult } from "../worker/generate.worker";
 
 export interface Running {
   result: Promise<WorkerResult>;
@@ -9,7 +8,7 @@ export interface Running {
   cancel: () => void;
 }
 
-export function runGenerate(input: Omit<GenerateInput, "shouldCancel">): Running {
+export function runGenerate(input: WorkerInput): Running {
   const worker = new Worker(new URL("../worker/generate.worker.ts", import.meta.url), { type: "module" });
   let reject: (e: Error) => void = () => {};
   const result = new Promise<WorkerResult>((res, rej) => {

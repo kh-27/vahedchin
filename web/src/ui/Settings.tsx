@@ -15,12 +15,15 @@ const STANDING: { value: Standing; label: string }[] = [
   { value: "probation", label: `مشروط، معدل < ۱۲ (سقف ${fa(MAX_UNITS.probation)})` },
 ];
 
-const WEIGHTS: { key: "fewerDays" | "lessIdle" | "examSpacing" | "early" | "teacher"; label: string }[] = [
+const WEIGHTS: { key: "fewerDays" | "lessIdle" | "examSpacing" | "early" | "teacher" | "balance" | "credits" | "dayPreference"; label: string }[] = [
   { key: "fewerDays", label: "روزهای کمتر" },
   { key: "lessIdle", label: "ساعت خالی کمتر بین کلاس‌ها" },
   { key: "examSpacing", label: "فاصله بیشتر بین امتحان‌ها" },
   { key: "early", label: "کلاس نداشتن قبل از ساعت مشخص" },
   { key: "teacher", label: "استادهای ترجیحی" },
+  { key: "balance", label: "توزیع متعادل کلاس‌ها" },
+  { key: "credits", label: "تعداد واحد بیشتر" },
+  { key: "dayPreference", label: "روزهای دلخواه" },
 ];
 
 /** Accepts "۱۷٫۵", "17.5", "17/5"; empty -> null. */
@@ -111,6 +114,8 @@ export function Settings({ settings, dispatch, teachers }: { settings: S; dispat
             <input type="range" min={0} max={10} step={1} value={set.prefs[w.key]} onChange={(e) => dispatch({ type: "prefs", patch: { [w.key]: Number(e.target.value) } })} />
           </label>
         ))}
+        <div className="preferred-days"><p className="small">{tr("روزهای ترجیحی حضور", "Preferred campus days", "أيام الحضور المفضلة")}</p><div className="row wrap gap">{DAY_NAMES.map((day,i)=><button type="button" key={day} aria-pressed={set.prefs.preferredDays.includes(i)} onClick={()=>dispatch({type:"prefs",patch:{preferredDays:set.prefs.preferredDays.includes(i)?set.prefs.preferredDays.filter(d=>d!==i):[...set.prefs.preferredDays,i],dayPreference:set.prefs.dayPreference||3}})}>{t(day)}</button>)}</div></div>
+        <p className="small muted">{tr("روزهای دلخواه ترجیح هستند؛ بازه‌های مسدود شرط اجباری‌اند. اگر همهٔ وزن‌ها صفر باشند، وزن‌های متعادل پیش‌فرض استفاده می‌شوند.", "Preferred days are soft preferences; blocked times are mandatory. All-zero weights use balanced defaults.", "الأيام المفضلة تفضيلات مرنة؛ الأوقات المحظورة إلزامية. إذا كانت الأوزان كلها صفراً تُستخدم الأوزان المتوازنة الافتراضية.")}</p>
         <label className="field">
           <span>{t("ساعت «صبح زود» (کلاس قبل از این ساعت جریمه می‌شود)")}</span>
           <input type="time" value={set.prefs.noClassBefore ?? ""} onChange={(e) => dispatch({ type: "prefs", patch: { noClassBefore: e.target.value || null } })} />

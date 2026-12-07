@@ -4,7 +4,9 @@ import { useSectionMotion } from "./motion";
 import { ScheduleLoader } from "./ScheduleLoader";
 import { setLanguage, t, tr, type Language } from "../lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { active, generateInput, initialState, manualEventGroup, pickProblems, reducer, type Action, type AppState } from "../app/scenario";
+import { active, generateInput, smartInput, initialState, manualEventGroup, pickProblems, reducer, type Action, type AppState } from "../app/scenario";
+import type { PlanningMode } from "../worker/generate.worker";
+import type { Group } from "../core/types";
 import { runGenerate, type Running } from "../app/runGenerate";
 import type { TermIndex } from "../app/termIndex";
 import { useTerm } from "../app/useTerm";
@@ -100,6 +102,10 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
   const [place, setPlace] = useState(() => remembered<{ faculty: string; department: number | null }>("place", { faculty: "", department: null }));
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const [gen, setGen] = useState<GenState>({ status: "idle" });
+  const [generationMode, setGenerationMode] = useState<PlanningMode>("arrange");
+  const lastGeneratedMode = useRef<PlanningMode | null>(null);
+  const pendingRescore = useRef<PlanningMode | null>(null);
+  const recalculate = useRef<((mode:PlanningMode)=>void) | null>(null);
   const running = useRef<Running | null>(null);
   const currentScenario = useRef<ReturnType<typeof active> | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -108,6 +114,8 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
   const [scheduleRevision, setScheduleRevision] = useState(0);
   const [mobileBoard, setMobileBoard] = useState(false);
   const dispatch = useCallback((action: Action) => {
+    if (action.type === "prefs" && lastGeneratedMode.current) pendingRescore.current = lastGeneratedMode.current;
+    else { pendingRescore.current = null; lastGeneratedMode.current = null; }
     const job = running.current;
     running.current = null;
     job?.cancel();
@@ -116,6 +124,16 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
     setResultOpen(false);
     rawDispatch(action);
   }, []);
+
+  // Re-run the full search after the preference editor closes, not just the old shortlist.
+  useEffect(() => {
+    if (!loaded || settingsOpen || !pendingRescore.current) return;
+    const timer = window.setTimeout(() => {
+      const mode = pendingRescore.current;
+      if (mode) { pendingRescore.current = null; recalculate.current?.(mode); }
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [state, settingsOpen, loaded]);
 
   useEffect(() => () => { const job = running.current; running.current = null; job?.cancel(); }, []);
 
@@ -148,26 +166,37 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
   );
   const problems = useMemo(() => pickProblems(scenario, index.byCode), [scenario, index]);
   useEffect(() => {
-    if (gen.status === "error" || (gen.status === "done" && gen.result.results.length === 0)) {
+    if (gen.status === "error" || (gen.status === "done" && (gen.result.results.length === 0 || gen.result.mode === "smart"))) {
       document.querySelector(".workspace-results")?.scrollIntoView({ block: "nearest" });
     }
   }, [gen]);
 
   if (!loaded) return <Shell><ScheduleLoader>{tr("در حال بازیابی برنامه…", "Restoring your schedule…", "جارٍ استعادة جدولك…")}</ScheduleLoader></Shell>;
 
-  const run = () => {
+  const applyGroups = (groups: Group[], replaceCourses = false) => {
+    rawDispatch({type:"applyCombination",groups,replaceCourses});
+    setApplied(true);
+    setScheduleRevision(value=>value+1);
+    requestAnimationFrame(()=>document.getElementById("course-timetable-preview")?.scrollIntoView({block:"start",behavior:"instant"}));
+  };
+
+  const run = (mode: PlanningMode = "arrange") => {
     if (running.current) return;
+    pendingRescore.current = null;
     const source = scenario;
+    setGenerationMode(mode);
     setResultOpen(true);
     setApplied(false);
     setGen({ status: "running", startedAt: Date.now() });
     let job: Running;
     try {
-      job = runGenerate(generateInput(scenario, data.groups));
+      job = runGenerate({... (mode === "smart" ? smartInput(scenario,data.groups) : generateInput(scenario, data.groups)),mode});
     } catch (error) {
       const message = error instanceof Error && error.message.startsWith("invalid unit limits")
         ? tr("کف و سقف واحد در تنظیمات معتبر نیست؛ کف باید نامنفی و کمتر یا مساوی سقف باشد.", "Check credit limits in Settings: the minimum must be non-negative and no greater than the maximum.", "تحقق من حدود الوحدات في الإعدادات؛ يجب ألا يكون الحد الأدنى سالباً أو أكبر من الحد الأقصى.")
-        : error instanceof Error ? error.message : String(error);
+        : error instanceof Error && error.message === "report_required"
+          ? tr("ابتدا گزارش ۲۱۱ یا ۲۱۲ را وارد و گروه‌های تطبیق‌یافته را تأیید کنید.", "Import and confirm report 211 or 212 first.", "استورد تقرير ٢١١ أو ٢١٢ وأكد المجموعات أولاً.")
+          : error instanceof Error ? error.message : String(error);
       setGen({ status: "error", message });
       return;
     }
@@ -180,11 +209,10 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
           setGen({ status: "error", message: tr("برنامه هنگام محاسبه تغییر کرد؛ دوباره چیدن را اجرا کنید.", "The plan changed during calculation. Generate again.", "تغير الجدول أثناء الحساب. أعد المحاولة.") });
           return;
         }
+        lastGeneratedMode.current = mode;
         const best = result.results[0];
-        if (best) {
-          rawDispatch({ type: "applyCombination", groups: best.codes.map(code => index.byCode.get(code)).filter((group): group is NonNullable<typeof group> => !!group) });
-          setApplied(true);
-          setScheduleRevision(value => value + 1);
+        if (best && mode === "arrange") {
+          applyGroups(best.codes.map(code => index.byCode.get(code)).filter((group): group is NonNullable<typeof group> => !!group));
         }
       })
       .catch((e: unknown) => {
@@ -196,6 +224,7 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
         if (running.current === job) running.current = null;
       });
   };
+  recalculate.current = run;
 
   return (
     <main className="app">
@@ -249,7 +278,7 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
 
       <div className="workspace-view" ref={viewRef}>
         <Browse index={index} scenario={scenario} dispatch={dispatch} faculty={place.faculty}
-          department={place.department} onGenerate={run} generating={gen.status === "running"} scheduleRevision={scheduleRevision} generationApplied={applied}
+          department={place.department} onGenerate={()=>run("arrange")} onSmart={()=>run("smart")} generating={gen.status === "running"} generationMode={generationMode} scheduleRevision={scheduleRevision} generationApplied={applied}
           mobileBoard={mobileBoard} onMobileBoardChange={setMobileBoard} onReset={() => {
           if (!window.confirm(tr("انتخاب واحد و جدول این برنامه پاک شود؟", "Clear the selected courses and timetable?", "هل تريد مسح المقررات والجدول؟"))) return;
           const job = running.current; running.current = null; job?.cancel(); setGen({ status: "idle" }); setResultOpen(false);
@@ -259,9 +288,9 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
           onPlace={(faculty, department) => setPlace({ faculty, department })} />
         {resultOpen && <section className="workspace-results" aria-live="polite">
           {gen.status === "done" && gen.result.results.length > 0 && applied && <p role="status">{tr("برنامه در جدول اعمال شد.", "Schedule applied to timetable.", "تم تطبيق الجدول.")}</p>}
-          <Results gen={gen} manualGroups={scenario.manualEvents.map(manualEventGroup)} index={index} colorOf={colorOf}
-            canRun={scenario.courses.length > 0} onRun={run} onCancel={() => { const job = running.current; running.current = null; job?.cancel(); setGen({ status: "idle" }); }}
-            onApply={groups => { rawDispatch({ type: "applyCombination", groups }); setApplied(true); setScheduleRevision(value => value + 1); }} />
+          <Results gen={gen} selectedCodes={Object.values(scenario.picks)} mode={generationMode} manualGroups={scenario.manualEvents.map(manualEventGroup)} index={index} colorOf={colorOf}
+            canRun={generationMode === "smart" ? !!scenario.reportGroups?.length : scenario.courses.length > 0} onRun={()=>run(generationMode)} onCancel={() => { const job = running.current; running.current = null; job?.cancel(); setGen({ status: "idle" }); }}
+            onApply={groups => applyGroups(groups,generationMode === "smart")} />
           <button disabled={gen.status === "running"} onClick={() => setResultOpen(false)}>{tr("بستن نتایج", "Close results", "إغلاق النتائج")}</button>
         </section>}
 

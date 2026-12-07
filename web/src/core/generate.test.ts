@@ -62,12 +62,12 @@ describe("US-06: ranking by fewer days", () => {
       groups: [a, b, y3, y4],
       courses: [req("2000001"), req("2000002"), req("2000003")],
       limits,
-      preferences: { fewerDays: 10, lessIdle: 1, examSpacing: 1 },
+      preferences: { fewerDays: 10, lessIdle: 0, examSpacing: 0, balance: 0, credits: 0 },
     });
     expect(r.results.map((x) => x.groups.find((g) => g.course === "2000003")!.code)).toEqual(["2000003_01", "2000003_02"]);
-    expect(r.results[0]!.parts.days).toBe(30);
-    expect(r.results[1]!.parts.days).toBe(40);
-    expect(r.results[0]!.score).toBe(30);
+    expect(r.results[0]!.parts.days).toBe(6);
+    expect(r.results[1]!.parts.days).toBe(4.5);
+    expect(r.results[0]!.score).toBeCloseTo(7);
   });
 });
 
@@ -198,14 +198,14 @@ function bruteForce(input: GenerateInput): { key: string; score: number }[] {
       const units = acc.reduce((t, g) => t + g.units, 0);
       if (units < input.limits.min || units > input.limits.max) return;
       for (let x = 0; x < acc.length; x++) for (let y = x + 1; y < acc.length; y++) if (groupsConflict(acc[x]!, acc[y]!)) return;
-      const { score } = weigh(features(acc.map((g) => profile(g, prefs))), prefs);
+      const { score } = weigh(features(acc.map((g) => profile(g, prefs))), prefs, input.limits.max);
       out.push({ key: acc.map((g) => g.code).sort().join(","), score });
       return;
     }
     for (const o of options[i]!) walk(i + 1, [...acc, ...o]);
   };
   walk(0, []);
-  return out.sort((a, b) => a.score - b.score || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  return out.sort((a, b) => b.score - a.score || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
 const arbSession = fc
@@ -239,7 +239,7 @@ const arbInput = fc
     }),
     min: fc.integer({ min: 0, max: 6 }),
     span: fc.integer({ min: 0, max: 6 }),
-    weights: fc.tuple(fc.integer({ min: 0, max: 5 }), fc.integer({ min: 0, max: 5 }), fc.integer({ min: 0, max: 5 }), fc.integer({ min: 0, max: 5 }), fc.integer({ min: 0, max: 5 })),
+    weights: fc.tuple(...Array.from({length:8},()=>fc.integer({min:0,max:5}))),
     maxResults: fc.integer({ min: 1, max: 6 }),
   })
   .map(({ courses, min, span, weights, maxResults }) => {
@@ -251,13 +251,13 @@ const arbInput = fc
       courses: courses.map((c, ci) => ({ course: `70000${ci}0`, required: c.required })),
       limits: { min, max: min + span },
       preferences: {
-        fewerDays: weights[0],
-        early: weights[1],
+        fewerDays: weights[0]!,
+        early: weights[1]!,
         noClassBefore: "10:00",
-        lessIdle: weights[2],
-        teacher: weights[3],
+        lessIdle: weights[2]!,
+        teacher: weights[3]!,
         preferredTeachers: ["الف"],
-        examSpacing: weights[4],
+        examSpacing: weights[4]!, balance:weights[5]!,credits:weights[6]!,dayPreference:weights[7]!,preferredDays:[0,2],
       },
       maxResults,
     };
@@ -281,7 +281,7 @@ describe("NFR-03: equals brute force on small inputs", () => {
         for (const [i, key] of keys.entries()) {
           expect(valid.get(key)).toBe(r.results[i]!.score);
           const p = r.results[i]!.parts;
-          expect(p.days + p.earlyDays + p.idleHours + p.otherTeachers + p.examCloseness).toBeCloseTo(r.results[i]!.score, 9);
+          expect(1 + Object.values(p).reduce((sum,n)=>sum+n,0)).toBeCloseTo(r.results[i]!.score, 9);
         }
         expect(r.explanation === null).toBe(expected.length > 0);
       }),

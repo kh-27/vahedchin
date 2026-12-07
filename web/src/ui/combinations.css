@@ -1,0 +1,57 @@
+/* Shared, accessible score colors: quality stays legible in both themes. */
+.combination-badges { display:flex; flex-wrap:wrap; align-items:center; gap:10px; min-width:0; }
+.combination-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.combination-number,.combination-units { padding:8px 12px; border-radius:10px; font-size:12px; background:var(--bg); border:1px solid var(--border); }
+.combination-units { background:var(--c2); font-weight:600; }
+.combination-score { display:grid; gap:1px; min-width:130px; padding:10px 14px; border-radius:14px; }
+.combination-score > span { font-size:10px; }
+.combination-score strong { font-size:26px; font-variant-numeric:tabular-nums; line-height:1.5; }
+.combination-score small { font-size:12px; font-weight:400; }
+.score-excellent { background:#d5f3b1; color:#20401a; }
+.score-good { background:#c7efe4; color:#134f45; }
+.score-average { background:#fff0bd; color:#614300; }
+.score-weak { background:#ffe0c3; color:#75350d; }
+.score-poor { background:#f9d8df; color:#7f263b; }
+:root[data-theme="dark"] .score-excellent { background:#c8f19a; color:#20371b; }
+:root[data-theme="dark"] .score-good { background:#204e45; color:#b5f5e1; }
+:root[data-theme="dark"] .score-average { background:#4d4226; color:#ffe3a3; }
+:root[data-theme="dark"] .score-weak { background:#553b2d; color:#ffd2af; }
+:root[data-theme="dark"] .score-poor { background:#52323e; color:#ffced8; }
+.combination-card.is-applied { border-color:var(--accent); }
+.applied-label { color:var(--accent); }
+.suggestion-tags { display:flex; flex-wrap:wrap; gap:5px; }
+.suggestion-tags > span { padding:3px 8px; border-radius:6px; background:var(--c0); font-size:10px; }
+.combination-metrics { display:flex; flex-wrap:wrap; gap:5px 16px; color:var(--muted); font-size:11px; }
+.combination-courses { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 12px; }
+.combination-courses li { display:grid; gap:2px; padding-block:6px; border-bottom:1px solid var(--border); min-width:0; }
+.combination-courses strong { font-size:12px; }
+.combination-courses span { font-size:10px; color:var(--muted); overflow-wrap:anywhere; }
+.score-details { border-top:1px solid var(--border); padding-top:8px; }
+.score-details summary { color:var(--accent); cursor:pointer; font-size:12px; }
+.score-details table { width:100%; table-layout:fixed; border-collapse:collapse; margin-top:10px; font-size:11px; }
+.score-details th,.score-details td { padding:7px 4px; text-align:start; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+.score-details th:first-child { width:40%; }
+.score-details tbody th { font-weight:400; }
+.combination-preview-content .week { --week-height:360px; }
+.combination-preview { font-size:12px; }
+.preferred-days button { font-size:11px; }
+.preferred-days button[aria-pressed="true"] { background:var(--accent); color:var(--accent-fg); border-color:var(--accent); }
+.smart-enroll { font-weight:600; }
+@media(max-width:800px) {
+ .app { padding-bottom:calc(220px + env(safe-area-inset-bottom)); }
+ .planner-actions .smart-enroll { grid-row:2; grid-column:1 / -1; }
+ .planner-actions .quick-manual,.planner-actions .restart-selection { grid-row:3; }
+ .browse-board .week { --week-height:clamp(200px,30svh,270px); }
+ .mobile-drop-target { bottom:185px; }
+ .mobile-drag-notice { bottom:190px; }
+ .combination-card { padding:14px; }
+ .combination-head { align-items:stretch; }
+ .combination-badges { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:6px; width:100%; }
+ .combination-number,.combination-units { font-size:10px; padding:6px 8px; text-align:center; }
+ .combination-score { min-width:0; padding:8px; text-align:center; }
+ .combination-score strong { font-size:24px; }
+ .apply-combination { width:100%; min-height:44px; }
+ .combination-courses { grid-template-columns:minmax(0,1fr); }
+ .score-details table { font-size:10px; }
+ .score-details th:first-child { width:37%; }
+}

@@ -42,13 +42,13 @@ test("all settings stay functional, persist and fit both themes", async ({ page 
   await panel.getByRole("button", { name: "افزودن", exact: true }).click();
   await expect(panel.getByText(/چهارشنبه ۱۳:۰۰/)).toBeVisible();
   const sliders = panel.locator('input[type="range"]');
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     await sliders.nth(i).focus();
     await sliders.nth(i).press("Home");
     for (let step = 0; step < i + 1; step++) await sliders.nth(i).press("ArrowUp");
   }
   const values = await sliders.evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value));
-  expect(values).toEqual(["1", "2", "3", "4", "5"]);
+  expect(values).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
   await page.getByLabel("ساعت «صبح زود» (کلاس قبل از این ساعت جریمه می‌شود)").fill("09:30");
   await page.getByLabel("اگر دو امتحان کمتر از این تعداد روز فاصله داشتند هشدار بده (خالی: خاموش)").fill("3");
   await page.reload();
