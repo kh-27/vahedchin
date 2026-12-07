@@ -39,6 +39,7 @@ test("FR-77/78/79: PDF enables smart proposals, previews preserve the old plan a
  await fixture(page);await open(page);
  await expect(page.locator(".smart-enroll")).toBeDisabled();
  await oldSchedule(page);await importReport(page);
+  await expect(page.locator(".course-row > select")).toHaveValue("9000009_01");
  await page.locator(".smart-enroll").click();
  await expect(page.getByRole("heading",{name:"پیشنهادهای انتخاب واحد هوشمند",exact:true})).toBeVisible();
  const cards=page.locator(".combination-card");await expect(cards).toHaveCount(2);

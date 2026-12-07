@@ -245,7 +245,7 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
           {tr("آفلاین هستید؛ از داده ذخیره‌شده استفاده می‌شود.", "You are offline; using saved data.", "أنت غير متصل؛ تُستخدم البيانات المحفوظة.")} ({faReportTime(data.reportDate, data.reportTime)})
         </p>
       )}
-      {storageError && <p className="card warn-text small">{tr("ذخیره در مرورگر کار نکرد؛ برنامه‌ها با بستن صفحه از بین می‌روند.", "Browser storage failed; schedules will be lost when the page closes.", "فشل التخزين في المتصفح؛ ستُفقد الجداول عند إغلاق الصفحة.")} ({storageError})</p>}
+      {storageError && <p className="card warn-text small">{tr("ذخیره‌سازی اصلی مرورگر با خطا روبه‌رو شد؛ برای نگهداری مطمئن، خروجی پشتیبان بگیرید.", "Primary browser storage failed; export a backup to keep your schedules safe.", "فشل التخزين الأساسي في المتصفح؛ صدّر نسخة احتياطية لحفظ جداولك.")} ({storageError})</p>}
       {scenario.term !== data.term && (
         <p className="card warn-text small">{tr(`این برنامه برای ترم ${fa(scenario.term)} ساخته شده ولی داده فعلی ترم ${fa(data.term)} است.`, `This schedule is for semester ${fa(scenario.term)}, but current data is for ${fa(data.term)}.`, `هذا الجدول للفصل ${fa(scenario.term)}، لكن البيانات الحالية للفصل ${fa(data.term)}.`)}</p>
       )}

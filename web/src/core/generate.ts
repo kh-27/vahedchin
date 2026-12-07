@@ -153,6 +153,16 @@ export function generate(input: GenerateInput): GenerateResult {
         conflictsWith[j]!.push(i);
       }
   const profiles: GroupProfile[] = pool.map((g) => profile(g, prefs));
+  // Codes may differ while all score features match. Reuse those ratings at a leaf.
+  const profileKeys = new Map<string,number>();
+  const scoreIds = profiles.map(p => {
+    const key = JSON.stringify(p);
+    const known = profileKeys.get(key);
+    if (known !== undefined) return known;
+    const id = profileKeys.size;
+    profileKeys.set(key,id);
+    return id;
+  });
   const close = new Int32Array(n * n); // exam closeness of every pair
   for (let i = 0; i < n; i++)
     for (let j = 0; j < n; j++) close[i * n + j] = examCloseness(profiles[i]!.examDays, profiles[j]!.examDays);
@@ -264,31 +274,36 @@ export function generate(input: GenerateInput): GenerateResult {
   // The last level holds almost all leaves: score each candidate from the
   // current state without the save/restore work of take/untake.
   const lastLevel = (slot: Slot, units: number) => {
+    let previousProfile = -1, previousScore = 1;
     for (const c of slot.candidates) {
       if (!tick()) return;
       const u = units + pool[c]!.units;
       if (blockedBy[c]! > 0 || u > max || u < min) continue;
       const p = profiles[c]!;
-      let idleNow = idle;
-      let squaresNow = loadSquares;
-      for (let k = 0; k < p.days.length; k++) {
-        const d = p.days[k]!;
-        const m=p.loads[k]!; squaresNow += 2*loads[d]!*m+m*m;
-        idleNow +=
-          dayMask & (1 << d)
-            ? idleSlotsWith(busy, d * W, p.slots[k]!, Math.min(busyLo[d]!, p.wordLo[k]!), Math.max(busyHi[d]!, p.wordHi[k]!)) -
-              idleOfDay[d]!
-            : p.idleAlone[k]!;
+      let score = previousScore;
+      if (scoreIds[c] !== previousProfile) {
+        let idleNow = idle;
+        let squaresNow = loadSquares;
+        for (let k = 0; k < p.days.length; k++) {
+          const d = p.days[k]!;
+          const m=p.loads[k]!; squaresNow += 2*loads[d]!*m+m*m;
+          idleNow +=
+            dayMask & (1 << d)
+              ? idleSlotsWith(busy, d * W, p.slots[k]!, Math.min(busyLo[d]!, p.wordLo[k]!), Math.max(busyHi[d]!, p.wordHi[k]!)) -
+                idleOfDay[d]!
+              : p.idleAlone[k]!;
+        }
+        score = scoreOf(
+          popcount(dayMask | p.dayMask),
+          popcount(earlyMask | p.earlyMask),
+          (idleNow * SLOT_MINUTES) / 60,
+          others + p.otherTeacher,
+          closeness + closeToChosen[c]!,
+          chosen.length+1, examPairs+examCount*p.examDays.length, (minutes+p.minutes)/60,
+          loadImbalance(minutes+p.minutes,squaresNow,popcount(dayMask|p.dayMask)), popcount((dayMask|p.dayMask)&outsideMask), u,
+        );
+        previousProfile=scoreIds[c]!; previousScore=score;
       }
-      const score = scoreOf(
-        popcount(dayMask | p.dayMask),
-        popcount(earlyMask | p.earlyMask),
-        (idleNow * SLOT_MINUTES) / 60,
-        others + p.otherTeacher,
-        closeness + closeToChosen[c]!,
-        chosen.length+1, examPairs+examCount*p.examDays.length, (minutes+p.minutes)/60,
-        loadImbalance(minutes+p.minutes,squaresNow,popcount(dayMask|p.dayMask)), popcount((dayMask|p.dayMask)&outsideMask), u,
-      );
       if (input.maximizeUnits || (maxResults > 0 && heap.accepts(score))) {
         chosen.push(c);
         record(score, u);

@@ -5,6 +5,7 @@ import { normalizeState, type AppState } from "../app/scenario";
 const DB = "vahedchin";
 const STORE = "state";
 const KEY = "app";
+const JOURNAL = "vahedchin:pending-state";
 
 let connection: Promise<IDBDatabase> | undefined;
 
@@ -36,11 +37,25 @@ function run<T>(mode: IDBTransactionMode, f: (store: IDBObjectStore) => IDBReque
 }
 
 export async function loadState(): Promise<AppState | null> {
+  // A reload can interrupt an IndexedDB commit after React has painted the new plan.
+  // The synchronous journal contains that exact pending snapshot, not an older plan.
+  try {
+    const pending = localStorage.getItem(JOURNAL);
+    if (pending) {
+      const state = normalizeState(JSON.parse(pending));
+      if (state) return state;
+    }
+  } catch { /* IndexedDB remains available when localStorage is disabled. */ }
   return normalizeState(await run<unknown>("readonly", (s) => s.get(KEY)));
 }
 
 export async function saveState(state: AppState): Promise<void> {
+  const pending = JSON.stringify(state);
+  try { localStorage.setItem(JOURNAL,pending); } catch { /* Storage quota/private mode. */ }
   await run("readwrite", (s) => s.put(state, KEY));
+  try {
+    if (localStorage.getItem(JOURNAL) === pending) localStorage.removeItem(JOURNAL);
+  } catch { /* The IndexedDB snapshot is already committed. */ }
 }
 
 /** Ask the browser not to evict our data (risk: cleared browser storage). */

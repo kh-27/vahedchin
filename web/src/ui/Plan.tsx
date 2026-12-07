@@ -53,7 +53,7 @@ export function Plan({
                 key={c.course}
                 course={c.course}
                 name={fa(info?.name ?? c.course)}
-                groups={(info?.groups ?? []).filter((g) => genderAllowed(g, set.gender) && (!scenario.reportGroups || scenario.reportGroups.includes(g.code)))}
+                groups={(info?.groups ?? []).filter((g) => g.code === scenario.picks[c.course] || (genderAllowed(g, set.gender) && (!scenario.reportGroups || scenario.reportGroups.includes(g.code))))}
                 required={c.required}
                 excluded={c.excluded}
                 locked={c.locked}
