@@ -141,6 +141,21 @@ export function Browse({
     }
   }
   const reportPanel=useRef<HTMLDivElement>(null);
+  const reviewDialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    if(!pendingGroups) return;
+    const dialog=reviewDialog.current;
+    dialog?.showModal();
+    const viewport=window.visualViewport;
+    function fit(){dialog?.style.setProperty("--visible-height",(viewport?.height ?? innerHeight)+"px");}
+    fit();viewport?.addEventListener("resize",fit);
+    return ()=>{viewport?.removeEventListener("resize",fit);dialog?.close();};
+  },[pendingGroups]);
+  function cancelReview(){
+    setPendingGroups(null);
+    setHistory({passed:[],review:[]});
+    setReportMessage("");
+  }
   const previousExams = (scenario.previousExamCodes ?? []).flatMap(code=>{
     const group=index.byCode.get(code);
     return group?.exams.length ? [group] : [];
@@ -276,9 +291,13 @@ export function Browse({
       </div>
 
       <div ref={reportPanel} className="report-panel stack">
-        {reportMessage && <p role="status" className="small">{reportMessage}</p>}
+        {!pendingGroups && reportMessage && <p role="status" className="small">{reportMessage}</p>}
+        {pendingGroups && <dialog className="report-dialog" ref={reviewDialog} aria-labelledby="report-heading" onCancel={cancelReview}>
+          <header><h2 id="report-heading">{tr("بارگذاری گزارش","Upload report","تحميل التقرير")} {fa(pendingInfo?.number || "211/212")}</h2><button onClick={cancelReview} aria-label={t("بستن")}>×</button></header>
+          <div className="review-body stack">
+          <p role="status">{reportMessage}</p>
         {!!history.review.length && <p className="warn-text small">{tr("تطبیق نام یا کد نیازمند بررسی است. سابقهٔ قبولی خودکار ثبت نشد.","Check these names or codes. No pass was inferred.","تحقق من الأسماء أو الرموز. لم يُسجّل اجتياز تلقائي.")} {fa(history.review.join(" / "))}</p>}
-        {pendingGroups && <div className="card stack">
+
           {pendingInfo?.name && <bdi className="small pending-file">{pendingInfo.name}</bdi>}
           <p className="small muted">{tr("گزارش مجازها کارنامه نیست. سوابق قبولی را در تنظیمات ← قواعد دروس عمومی بررسی کنید.","Check prior passes in Settings → General education rules. Eligibility alone does not establish a pass.","راجع المقررات المجتازة في الإعدادات. الإتاحة لا تثبت الاجتياز.")}</p>
           {!!history.passed.length && <fieldset className="history-confirm">
@@ -291,11 +310,7 @@ export function Browse({
             const group = index.byCode.get(code)!;
             return <li key={code}>{group.name} · <bdi>{fa(code)}</bdi> · {group.teacher}</li>;
           })}</ul>
-          <button className="link" onClick={()=>{
-            setPendingGroups(null);
-            setHistory({passed:[],review:[]});
-            setReportMessage("");
-          }}>{tr("انصراف","Cancel","إلغاء")}</button>
+          </div><footer><button onClick={cancelReview}>{tr("انصراف","Cancel","إلغاء")}</button>
           <button className="primary" onClick={() => {
             const general=scenario.settings.general;
             if(confirmed.length) dispatch({type:"settings",patch:{general:{...general,passed:[...new Set([...general.passed,...confirmed])]}}});
@@ -308,8 +323,8 @@ export function Browse({
             setShown(PAGE);
             setPendingGroups(null);
             setReportMessage("");
-          }}>{!pendingGroups.length ? tr("تأیید سوابق","Confirm history","تأكيد السجل") : tr("تأیید و نمایش درس‌ها", "Confirm and show courses", "تأكيد وعرض المقررات")}</button>
-        </div>}
+          }}>{!pendingGroups.length ? tr("تأیید سوابق","Confirm history","تأكيد السجل") : tr("تأیید و پردازش", "Confirm and process", "تأكيد ومعالجة")}</button></footer>
+        </dialog>}
         <details className="report-text-fallback">
           <summary>{tr("ورود با متن کپی‌شدهٔ گزارش", "Paste report text", "لصق نص التقرير")}</summary>
           <label className="field">

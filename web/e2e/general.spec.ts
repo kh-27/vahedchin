@@ -75,7 +75,7 @@ test("FR-82: explicit PDF pass only, smart cap, mandatory exemption and applicat
   const lines=["9099009_01 passed",...ids.map(id=>id+"_01")];
   await page.locator(".report-upload input").setInputFiles({name:"211.pdf",mimeType:"application/pdf",buffer:reportPdf(lines)});
   await expect(page.locator(".history-confirm")).toContainText("حقوق اجتماعی و سیاسی");
-  await page.getByRole("button",{name:"تأیید و نمایش درس‌ها"}).click();
+  await page.getByRole("button",{name:"تأیید و پردازش"}).click();
   await page.locator(".smart-enroll").click();
   const cards=page.locator(".combination-card");
   await page.getByRole("button",{name:"ترکیب‌های بیشتر"}).click();

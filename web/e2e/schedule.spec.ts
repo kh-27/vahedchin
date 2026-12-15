@@ -11,7 +11,7 @@ test("FR-81: 4051 — 20 chosen credits, 11 weekly, 7 sessions and 6 exams",asyn
   await page.locator(".report-text-fallback summary").click();
   await page.locator("textarea").fill(codes.join("\n"));
   await page.getByRole("button",{name:"بررسی کدها"}).click();
-  await page.getByRole("button",{name:"تأیید و نمایش درس‌ها"}).click();
+  await page.getByRole("button",{name:"تأیید و پردازش"}).click();
   const search=page.getByRole("searchbox");
   for(const code of codes){
     await search.fill(code.split("_")[0]!);

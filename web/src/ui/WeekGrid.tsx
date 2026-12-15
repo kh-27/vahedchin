@@ -1,3 +1,4 @@
+import {sessionLocation} from "../lib/sessionLocation";
 import { virtual } from "../lib/virtual";
 import { Virtual } from "./Virtual";
 import { useScheduleFlip } from "./motion";
@@ -39,7 +40,7 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
   const detail = blocks.find(b => keyOf(b) === selected);
   const describe = (b: typeof blocks[number]) => [
     fa(b.group.name), virtual(b.group,b.session) && tr("کلاس مجازی","Online class","محاضرة افتراضية"), t(DAY_NAMES[b.day]!), fa(b.session.start) + "–" + fa(b.session.end),
-    b.group.teacher && fa(b.group.teacher), b.session.place && fa(b.session.place), weekLabel(b.session),
+    b.group.teacher && fa(b.group.teacher), sessionLocation(b.group,b.session).place, sessionLocation(b.group,b.session).room, weekLabel(b.session),
     b.conflict && tr("تداخل کلاس", "Class conflict", "تعارض محاضرة"),
   ].filter(Boolean).join(" — ");
 
@@ -71,7 +72,7 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
           </span>
         ))}
       </div>
-      <div className="week-body" style={{ gridTemplateColumns: columns, height: `min(var(--week-height, ${duration * PX_PER_MIN}px), ${Math.max(108, duration * PX_PER_MIN)}px)` }}>
+      <div className="week-body" style={{ gridTemplateColumns: columns, minHeight:`calc(var(--session-hour-height, 0px) * ${duration/60})`, height: `min(var(--week-height, ${duration * PX_PER_MIN}px), ${Math.max(108, duration * PX_PER_MIN)}px)` }}>
         <div className="week-hours">
           {hours.map((h) => (
             <span key={h} style={{ top: `${(h * 60 - t0) / duration * 100}%` }}>
@@ -106,10 +107,10 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
                     {b.mark && <span className="mark">{b.mark}</span>}
                     <span className="block-name"><Virtual group={b.group} session={b.session}/>{fa(b.group.name)}</span>
                     {b.group.teacher && <span className="block-detail">{fa(b.group.teacher)}</span>}
-                    {b.session.place && <span className="block-detail">{fa(b.session.place)}</span>}
                     <span className="block-time">
                       {fa(b.session.start)}–{fa(b.session.end)}
                     </span>
+                    <span className="block-location">{sessionLocation(b.group,b.session).place}<br/>{sessionLocation(b.group,b.session).room}</span>
                   </button>
                 );
               })}

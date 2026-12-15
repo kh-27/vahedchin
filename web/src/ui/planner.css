@@ -224,3 +224,32 @@
   .course-catalog { max-height:58svh; }
   .browse-board .week {--week-height:clamp(270px,49svh,490px);}
 }
+
+:root[data-theme="light"] {--bg:#e9efeb;--card:#fffefa;--border:#b8c8bf;--fg:#172f28;--muted:#495e54;}
+:root[data-theme="light"] :is(.card,.browse-board,.settings-panel,.report-bar,.planner-actions,.report-dialog) {box-shadow:0 2px 9px #1639290d;}
+:root[data-theme="light"] :is(.card .card,.course-catalog,.exam-summary,.group-details,.report-dialog .review-body,.settings-panel fieldset) {background:#f0f5f1;}
+:root[data-theme="light"] :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),textarea,select) {background-color:white;color:var(--fg);border-color:#879e91;}
+:root[data-theme="light"] :is(details[open],.action-panel) {border-color:#a6baad;}
+.report-dialog {padding:0;width:min(560px,calc(100vw - 20px));max-height:min(80dvh,calc(var(--visible-height,100dvh) - 24px));border:1px solid var(--border);border-radius:18px;color:var(--fg);background:var(--card);overflow:hidden;}
+.report-dialog[open] {display:flex;flex-direction:column;}
+.report-dialog::backdrop {background:#0b211a88;}
+.report-dialog header,.report-dialog footer {flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;}
+.report-dialog header {border-bottom:1px solid var(--border);}
+.report-dialog h2 {margin:0;font-size:17px;}
+.report-dialog footer {border-top:1px solid var(--border);justify-content:flex-end;padding-bottom:max(10px,env(safe-area-inset-bottom));}
+.report-dialog button {min-height:44px;}
+.report-dialog .review-body {min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 16px;}
+.review-body .report-preview {max-height:none;overflow:visible;}
+.week .block {container-type:size;}
+.week .block-location {display:none;}
+.week .block .block-time {display:block;flex-shrink:0;line-height:1.15;font-size:clamp(9px,12cqi,12px);}
+@container (min-width:76px) and (min-height:60px) {
+  .week .block-location {display:block;font-size:11px;line-height:1.2;overflow:hidden;}
+  .week .block .block-name {-webkit-line-clamp:1;}
+}
+@container (max-height:58px) {
+  .week .block .block-name {-webkit-line-clamp:1;}
+}
+
+@media(min-width:801px) { .week {--session-hour-height:90px;} }
+.week .block-location {line-height:1.25;}

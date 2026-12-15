@@ -16,7 +16,7 @@ test("multiple courses, manual edits, failed generation and report-safe restart"
  await page.getByText("ورود با متن کپی‌شدهٔ گزارش", { exact: true }).click();
  await page.locator("textarea").fill(term.groups.map((g:{code:string}) => g.code).join("\n") + "\n9999999_99");
  await page.getByRole("button", { name: "بررسی کدها" }).click();
- await page.getByRole("button", { name: "تأیید و نمایش درس‌ها" }).click();
+ await page.getByRole("button", { name: "تأیید و پردازش" }).click();
  await openView(page, /تنظیمات/);
  await page.getByLabel("کف دستی").fill("0");
  await openView(page, /دروس/);

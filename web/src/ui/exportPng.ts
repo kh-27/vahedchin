@@ -1,3 +1,4 @@
+import {sessionLocation} from "../lib/sessionLocation";
 import { monitorPath, virtual } from "../lib/virtual";
 /** FR-45: the weekly table and the exam list as one PNG, drawn on a canvas (no libraries). */
 
@@ -42,7 +43,7 @@ export function measure(layout: WeekLayout | null, exams: number): Sizes {
   const top = PAD + 74;
   const tableHeight = layout ? HEAD + (layout.t1 - layout.t0) * PX_PER_MIN : 40;
   const examsTop = top + tableHeight + 36;
-  const height = examsTop + 40 + Math.max(1, exams) * EXAM_ROW + 56;
+  const height = examsTop + 40 + Math.max(1, exams) * EXAM_ROW + 56 + (layout?.blocks.length ?? 0)*56;
   return { top, tableHeight, examsTop, height };
 }
 
@@ -218,6 +219,18 @@ export function draw(ctx: CanvasRenderingContext2D, input: PngInput): void {
 
   ctx.fillStyle = MUTED;
   ctx.font = `13px ${FONT}`;
+  const locationTop=size.examsTop+40+Math.max(1,exams.length)*EXAM_ROW;
+  layout?.blocks.forEach((b,i)=>{
+    const y=locationTop+56*i;
+    const location=sessionLocation(b.group,b.session);
+    ctx.textAlign="right";
+    ctx.font="bold 15px "+FONT;
+    ctx.fillStyle=INK;
+    ctx.fillText([fa(b.group.name),DAY_NAMES[b.day],timeRange(b.session.start,b.session.end)].join("  ·  "),right,y+21,WIDTH-2*PAD);
+    ctx.font="14px "+FONT;
+    ctx.fillStyle=MUTED;
+    ctx.fillText([location.place,location.room].filter(Boolean).join("  ·  "),right,y+43,WIDTH-2*PAD);
+  });
   ctx.fillText(input.footer, right, size.height - PAD + 6);
 }
 

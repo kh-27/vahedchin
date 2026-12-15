@@ -10,7 +10,7 @@ test("report match details persist and generation starts from course browsing", 
   await page.getByText("ورود با متن کپی‌شدهٔ گزارش", { exact: true }).click();
   await page.locator("textarea").fill(group.code + "\n" + missing);
   await page.getByRole("button", { name: "بررسی کدها" }).click();
-  await page.getByRole("button", { name: "تأیید و نمایش درس‌ها" }).click();
+  await page.getByRole("button", { name: "تأیید و پردازش" }).click();
   await expect(page.locator(".match-counts")).toContainText("۱ گروه منطبق× ۱ گروه نامنطبق");
   await page.getByText(/کدهای موجود در گزارش که/).click();
   await expect(page.locator(".report-preview").filter({ hasText: "۹۹۹۹۹۹۹_۹۹" })).toContainText("۹۹۹۹۹۹۹_۹۹");

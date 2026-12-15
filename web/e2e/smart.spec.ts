@@ -17,7 +17,7 @@ async function fixture(page:Page) {
 }
 async function importReport(page:Page) {
  await page.locator('.report-upload input[type="file"]').setInputFiles({name:"report-212.pdf",mimeType:"application/pdf",buffer:reportPdf(["9000001_01","9000001_02","9000002_01","9000003_01"])});
- await page.getByRole("button",{name:"تأیید و نمایش درس‌ها",exact:true}).click();
+ await page.getByRole("button",{name:"تأیید و پردازش",exact:true}).click();
  await expect(page.locator(".smart-enroll")).toBeEnabled();
 }
 async function oldSchedule(page:Page) {
@@ -127,7 +127,7 @@ test("FR-83: replacement is transactional and confirmed file survives restart an
   await upload.setInputFiles({name:"report-211.pdf",mimeType:"application/pdf",buffer:reportPdf(["9000002_01"])});
   await expect(page.locator(".pending-file")).toHaveText("report-211.pdf");
   await expect(bar).toContainText("report-212.pdf");
-  await page.getByText("تأیید و نمایش درس‌ها",{exact:true}).click();
+  await page.getByText("تأیید و پردازش",{exact:true}).click();
   await expect(page.locator(".match-counts")).toContainText("۱ گروه منطبق");
   await page.locator(".course-title").click();
   await page.getByRole("button",{name:"گذاشتن در جدول",exact:true}).click();
