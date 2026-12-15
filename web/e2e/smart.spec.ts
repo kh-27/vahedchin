@@ -60,11 +60,13 @@ test("FR-77/78/79: PDF enables smart proposals, previews preserve the old plan a
  await expect(page.locator(".credit-total")).toContainText("۱۹");
  await expect(page.locator(".course-row")).toHaveCount(3);
  expect(await page.locator(".course-row > select").evaluateAll(elements=>elements.map(e=>(e as HTMLSelectElement).value).sort())).toEqual(expected);
+ expect(await page.locator(".browse-board .block").evaluateAll(elements=>elements.map(e=>e.getAttribute("data-group")).sort())).toEqual(expected);
  await expect(page.locator(".exam-summary [data-stat=total] strong")).toHaveText("۳");
  await expect(page.locator(".planner-conflicts")).toHaveText("بدون تداخل");
  await expect(second.locator(".applied-label")).toBeVisible();
  await page.reload();await expect(page.locator(".credit-total")).toContainText("۱۹");
  expect(await page.locator(".course-row > select").evaluateAll(elements=>elements.map(e=>(e as HTMLSelectElement).value).sort())).toEqual(expected);
+ expect(await page.locator(".browse-board .block").evaluateAll(elements=>elements.map(e=>e.getAttribute("data-group")).sort())).toEqual(expected);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);
 });
 
@@ -91,6 +93,7 @@ test("manual automatic arrangement still applies immediately and a different com
  await arrange(page).click();const cards=page.locator(".combination-card");await expect(cards).toHaveCount(2);await expect(page.locator(".board-selected > div")).toHaveCount(3);
  const alternative=cards.nth(1);const expected=(await alternative.getAttribute("data-codes"))!.split("|").sort();await alternative.getByRole("button",{name:"انتخاب این برنامه",exact:true}).click();
  expect(await page.locator(".course-row > select").evaluateAll(elements=>elements.map(e=>(e as HTMLSelectElement).value).sort())).toEqual(expected);
+ expect(await page.locator(".browse-board .block").evaluateAll(elements=>elements.map(e=>e.getAttribute("data-group")).sort())).toEqual(expected);
  await expect(page.locator(".credit-total")).toContainText("۱۹");
  await expect(page.locator(".exam-summary [data-stat=total] strong")).toHaveText("۳");
 });

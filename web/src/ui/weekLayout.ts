@@ -1,3 +1,4 @@
+import { isWeekly } from "../core/weekly";
 /** Layout of the weekly table, shared by the page (FR-40) and the PNG export (FR-45). */
 
 import { sessionsConflict } from "../core/conflict";
@@ -34,7 +35,7 @@ export function weekMark(s: Session): string {
 
 /** null when no group has a weekly session. Saturday..Thursday, plus Friday if used. */
 export function weekLayout(groups: readonly Group[]): WeekLayout | null {
-  const weekly = groups.flatMap((g) => g.sessions.filter((s) => s.day !== null).map((session) => ({ group: g, session })));
+  const weekly = groups.flatMap((g) => g.sessions.filter(isWeekly).map((session) => ({ group: g, session })));
   if (weekly.length === 0) return null;
   const days: Day[] = [0, 1, 2, 3, 4, 5, ...(weekly.some((w) => w.session.day === 6) ? [6 as Day] : [])];
   const t0 = Math.min(...weekly.map((w) => Math.floor(toMinutes(w.session.start) / 60) * 60));

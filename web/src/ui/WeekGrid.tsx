@@ -84,6 +84,7 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
               .map((b, i) => {
                 return (
                   <button
+                    data-group={b.group.code}
                     data-flip-id={keyOf(b)}
                     type="button"
                     aria-label={describe(b)}

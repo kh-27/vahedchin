@@ -1,3 +1,4 @@
+import { resolveCombination, validateSchedule } from "../app/validateSchedule";
 import { ActionMenu, Icon } from "./Controls";
 import { SettingsPanel } from "./SettingsPanel";
 import { Landing } from "./Landing";
@@ -7,7 +8,6 @@ import { setLanguage, t, tr, type Language } from "../lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { active, generateInput, smartInput, initialState, manualEventGroup, pickProblems, reducer, type Action, type AppState } from "../app/scenario";
 import type { PlanningMode } from "../worker/generate.worker";
-import type { Group } from "../core/types";
 import { runGenerate, type Running } from "../app/runGenerate";
 import type { TermIndex } from "../app/termIndex";
 import { useTerm } from "../app/useTerm";
@@ -165,6 +165,7 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
     },
     [scenario.courses],
   );
+  const schedule = useMemo(() => validateSchedule(scenario, index), [scenario, index]);
   const problems = useMemo(() => pickProblems(scenario, index.byCode), [scenario, index]);
   useEffect(() => {
     if (gen.status === "error" || (gen.status === "done" && (gen.result.results.length === 0 || gen.result.mode === "smart"))) {
@@ -174,7 +175,12 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
 
   if (!loaded) return <Shell><ScheduleLoader>{tr("در حال بازیابی برنامه…", "Restoring your schedule…", "جارٍ استعادة جدولك…")}</ScheduleLoader></Shell>;
 
-  const applyGroups = (groups: Group[], replaceCourses = false) => {
+  const applyGroups = (codes: string[], replaceCourses = false) => {
+    const groups = resolveCombination(codes,index);
+    if (!groups?.length || scenario.term !== data.term || (!replaceCourses && scenario.courses.some(c => c.required && !groups.some(g => g.course === c.course)))) {
+      setGen({status:"error", message:tr("گروه‌های پیشنهاد با درس‌های این ترم سازگار نیستند. برنامهٔ قبلی حفظ شد.", "Invalid suggestion for this semester. Your previous plan was kept.", "المجموعات غير صالحة لهذا الفصل. تم الاحتفاظ بالجدول السابق.")});
+      return;
+    }
     rawDispatch({type:"applyCombination",groups,replaceCourses});
     setApplied(true);
     setScheduleRevision(value=>value+1);
@@ -213,7 +219,7 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
         lastGeneratedMode.current = mode;
         const best = result.results[0];
         if (best && mode === "arrange") {
-          applyGroups(best.codes.map(code => index.byCode.get(code)).filter((group): group is NonNullable<typeof group> => !!group));
+          applyGroups(best.codes);
         }
       })
       .catch((e: unknown) => {
@@ -258,7 +264,7 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
           </p>
           <ul className="plain">
             {problems.map((p) => (
-              <li key={p.code}>
+              <li key={p.course}>
                 {index.courses.get(p.course)?.name ?? p.course} ({tr("گروه", "Group", "المجموعة")} {fa(p.code.split("_")[1] ?? "")}):{" "}
                 {p.kind === "missing" ? t("دیگر ارائه نمی‌شود") : t("ساعت، امتحان یا استاد عوض شده")}
               </li>
@@ -279,7 +285,7 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
       )}
 
       <div className="workspace-view" ref={viewRef}>
-        <Browse index={index} scenario={scenario} dispatch={dispatch} faculty={place.faculty}
+        <Browse schedule={schedule} index={index} scenario={scenario} dispatch={dispatch} faculty={place.faculty}
           department={place.department} onGenerate={()=>run("arrange")} onSmart={()=>run("smart")} generating={gen.status === "running"} generationMode={generationMode} scheduleRevision={scheduleRevision} generationApplied={applied}
           mobileBoard={mobileBoard} onMobileBoardChange={setMobileBoard} onReset={() => {
           if (!window.confirm(tr("انتخاب واحد و جدول این برنامه پاک شود؟", "Clear the selected courses and timetable?", "هل تريد مسح المقررات والجدول؟"))) return;
@@ -289,10 +295,10 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
         }}
           onPlace={(faculty, department) => setPlace({ faculty, department })} />
         {resultOpen && <section className="workspace-results" aria-live="polite">
-          {gen.status === "done" && gen.result.results.length > 0 && applied && <p role="status">{tr("برنامه در جدول اعمال شد.", "Schedule applied to timetable.", "تم تطبيق الجدول.")}</p>}
-          <Results gen={gen} selectedCodes={Object.values(scenario.picks)} mode={generationMode} manualGroups={scenario.manualEvents.map(manualEventGroup)} index={index} colorOf={colorOf}
+          {gen.status === "done" && gen.result.results.length > 0 && applied && !schedule.pending.length && !schedule.conflicts.length && <p role="status">{tr("برنامه در جدول اعمال شد.", "Schedule applied to timetable.", "تم تطبيق الجدول.")}</p>}
+          <Results gen={gen} selectedCodes={schedule.picked.map(g=>g.code)} mode={generationMode} manualGroups={scenario.manualEvents.map(manualEventGroup)} index={index} colorOf={colorOf}
             canRun={generationMode === "smart" ? !!scenario.reportGroups?.length : scenario.courses.length > 0} onRun={()=>run(generationMode)} onCancel={() => { const job = running.current; running.current = null; job?.cancel(); setGen({ status: "idle" }); }}
-            onApply={groups => applyGroups(groups,generationMode === "smart")} />
+            onApply={codes => applyGroups(codes,generationMode === "smart")} />
           <button disabled={gen.status === "running"} onClick={() => setResultOpen(false)}>{tr("بستن نتایج", "Close results", "إغلاق النتائج")}</button>
         </section>}
 

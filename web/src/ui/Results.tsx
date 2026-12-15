@@ -1,3 +1,5 @@
+import { resolveCombination } from "../app/validateSchedule";
+import { hasWeeklySchedule } from "../core/weekly";
 import { useEffect, useState } from "react";
 import { ScheduleLoader } from "./ScheduleLoader";
 import { t, tr } from "../lib/i18n";
@@ -14,7 +16,7 @@ import { ExamList } from "./ExamList";
 export type GenState = {status:"idle"} | {status:"running";startedAt:number} | {status:"done";result:WorkerResult} | {status:"error";message:string};
 const PAGE=20;
 export function Results({gen,index,colorOf,onCancel,onRun,onApply,canRun,manualGroups,mode,selectedCodes}: {
-  gen:GenState;index:TermIndex;colorOf:(course:string)=>number;onCancel:()=>void;onRun:()=>void;onApply:(groups:Group[])=>void;canRun:boolean;manualGroups:Group[];mode:PlanningMode;selectedCodes:string[];
+  gen:GenState;index:TermIndex;colorOf:(course:string)=>number;onCancel:()=>void;onRun:()=>void;onApply:(codes:string[])=>void;canRun:boolean;manualGroups:Group[];mode:PlanningMode;selectedCodes:string[];
 }) {
   const [shown,setShown]=useState(PAGE);
   const [open,setOpen]=useState<number|null>(null);
@@ -31,13 +33,16 @@ export function Results({gen,index,colorOf,onCancel,onRun,onApply,canRun,manualG
     <div className="card stack result-summary">
       <div className="row between wrap gap"><h2>{smart?tr("پیشنهادهای انتخاب واحد هوشمند","Smart course suggestions","اقتراحات المقررات الذكية"):tr("ترکیب‌های درس‌های انتخابی شما","Your course combinations","تركيبات مقرراتك المختارة")}</h2><button className="secondary" onClick={onRun}>{smart?tr("پیشنهاد دوباره","Find suggestions again","إعادة الاقتراح"):t("چیدن دوباره")}</button></div>
       <p>{r.total===0?t("هیچ ترکیب معتبری پیدا نشد."):fa(r.total.toLocaleString("en-US"))+" "+tr("ترکیب معتبر","valid combinations","جدول صالح")+(r.truncated?"؛ "+tr("نمایش برترین‌ها","top results shown","عرض أفضل النتائج")+": "+fa(r.results.length):"") + "."}</p>
+      {smart&&<p className="small muted">{tr("فقط گروه‌های دارای زمان هفتگی پیشنهاد می‌شوند. اعمال پیشنهاد جایگزین انتخاب‌های فعلی می‌شود.", "Only groups with weekly times are suggested. Applying replaces current choices.", "تُقترح فقط المجموعات ذات المواعيد الأسبوعية. التطبيق يستبدل الاختيارات الحالية.")}</p>}
       {smart&&r.total>0&&<p>{r.complete?tr("بیشترین واحد معتبر:","Maximum valid credits:","أقصى وحدات صالحة:"):tr("بیشترین واحد پیدا‌شده:","Highest credit load found:","أعلى عدد وحدات تم إيجاده:")} <strong>{faNumber(r.bestUnits)}</strong> · {tr("بر اساس درس‌های مجاز گزارش گلستان؛ تا انتخاب شما جدول تغییر نمی‌کند.","Based on eligible courses in your Golestan report. Choose a suggestion to apply it.","استناداً إلى المقررات المسموحة في تقرير گلستان؛ اختر اقتراحاً لتطبيقه.")}</p>}
       {!r.complete&&<p className="warn-text">{tr("جست‌وجو کامل نشد. نتایج معتبرند، اما بهینه‌بودن نهایی تضمین نشده است.","Search was incomplete. Suggestions are valid, but optimality is not established.","لم يكتمل البحث. الاقتراحات صالحة، لكن لم يثبت أنها الأفضل نهائياً.")}</p>}
       {r.explanation&&<p className="warn-text">{explanationText(r.explanation,name)}</p>}
       <p className="muted small">{tr("امتیاز ۱ تا ۱۰؛ بیشتر یعنی تطابق بهتر. زمان محاسبه:","Scores 1–10; higher means a better match. Calculation time:","الدرجة من ١ إلى ١٠؛ الأعلى أفضل تطابقاً. وقت الحساب:")} {fa(Math.round(r.ms))} {tr("میلی‌ثانیه.","ms.","مللي ثانية.")}</p>
     </div>
     <ol className="plain stack combinations">{r.results.slice(0,shown).map((res,i)=>{
-      const groups=res.codes.flatMap(code=>index.byCode.get(code)??[]);
+      const groups=resolveCombination(res.codes,index);
+      if (!groups?.length) return <li key={i} className="bad-text">{tr("هیچ گروه قابل اعمالی وجود ندارد.", "No applicable groups.", "لا توجد مجموعات قابلة للتطبيق.")}</li>;
+      const missing=groups.filter(g=>!hasWeeklySchedule(g));
       const conflicts=findConflicts([...groups,...manualGroups]).conflicts;
       const isActive=[...res.codes].sort().join("|")===activeKey;
       const firstExam=groups.flatMap(g=>g.exams).sort((a,b)=>a.date.localeCompare(b.date))[0];
@@ -46,9 +51,10 @@ export function Results({gen,index,colorOf,onCancel,onRun,onApply,canRun,manualG
       return <li key={res.codes.join("|")} className={"card stack combination-card"+(isActive?" is-applied":"")} data-score={res.score} data-codes={res.codes.join("|")}>
         <div className="combination-head">
           <div className="combination-badges"><span className="combination-number">{tr("ترکیب","Combination","الجدول")} {fa(i+1)}</span><div className={"combination-score score-"+band}><span>{tr("امتیاز تطابق","Match score","درجة التطابق")}</span><strong>{faNumber(displayScore(res.score))} <small>{tr("از ۱۰","/ 10","من ١٠")}</small></strong><span>{scoreLabel(res.score)}</span></div><span className="combination-units">{faNumber(res.units)} {tr("واحد","credits","وحدات")}</span></div>
-          <button className="primary apply-combination" onClick={()=>onApply(groups)}>{smart?tr("اعمال این برنامه","Apply this schedule","تطبيق هذا الجدول"):t("انتخاب این برنامه")}</button>
+          <button className="primary apply-combination" onClick={()=>onApply(res.codes)}>{smart?tr("اعمال این برنامه","Apply this schedule","تطبيق هذا الجدول"):t("انتخاب این برنامه")}</button>
         </div>
-        {isActive&&<p className="small applied-label" role="status">{tr("این ترکیب در جدول فعال است.","This combination is active in your timetable.","هذا الجدول مطبق حالياً.")}</p>}
+        {missing.length>0&&<p className="warn-text small">{tr("بدون زمان هفتگی", "No weekly time", "بلا موعد أسبوعي")} · {missing.map(g=>fa(g.name)).join("، ")} · {faNumber(res.units-missing.reduce((sum,g)=>sum+g.units,0))} {tr("واحد در جدول", "scheduled credits", "وحدات مجدولة")}</p>}
+        {isActive&&!missing.length&&!conflicts.length&&<p className="small applied-label" role="status">{tr("این ترکیب در جدول فعال است.","This combination is active in your timetable.","هذا الجدول مطبق حالياً.")}</p>}
         {smart&&<div className="suggestion-tags">{i===0&&<span>{tr("بیشترین واحد · بهترین تطابق","Most credits · best match","أكثر وحدات · أفضل تطابق")}</span>}{i===compact&&<span>{tr("فشرده‌ترین پیشنهاد","Most compact suggestion","الاقتراح الأكثر تقارباً")}</span>}{i===balanced&&<span>{tr("متعادل‌ترین پیشنهاد","Most balanced suggestion","الاقتراح الأكثر توازناً")}</span>}</div>}
         <div className="combination-metrics"><span>{fa(res.metrics.days)} {tr("روز حضور","campus days","أيام حضور")}</span><span>{tr("ساعت خالی:","Idle hours:","ساعات الفراغ:")} {faNumber(Math.round(res.metrics.idleHours*10)/10)}</span><span className={conflicts.length?"bad-text":""}>{tr("تداخل:","Conflicts:","التعارضات:")} {fa(conflicts.length)}</span><span>{tr("امتحان:","Exams:","الامتحانات:")} {fa(groups.reduce((sum,g)=>sum+g.exams.length,0))}{firstExam?" · "+faDate(firstExam.date):""}</span></div>
         <ul className="plain combination-courses">{groups.map(g=><li key={g.code}><strong>{fa(g.name)}</strong><span>{tr("گروه","Group","المجموعة")} {fa(g.group)} · {fa(g.teacher||tr("استاد اعلام نشده","Instructor TBA","الأستاذ غير معلن"))}</span></li>)}</ul>

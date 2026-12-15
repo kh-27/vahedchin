@@ -1,3 +1,6 @@
+import { ScheduleWarning, StatusBadge } from "./ScheduleStatus";
+import type { Schedule } from "../app/validateSchedule";
+import { hasWeeklySchedule } from "../core/weekly";
 import { ActionMenu, Icon } from "./Controls";
 import { ScheduleLoader } from "./ScheduleLoader";
 import { createPortal } from "react-dom";
@@ -9,7 +12,6 @@ import { t, tr } from "../lib/i18n";
 
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { sessionsConflict } from "../core/conflict";
-import { manualEventGroup } from "../app/scenario";
 import { codesFromText } from "../lib/reportCodes";
 import { readGolestanReport } from "../lib/report212";
 import { genderAllowed } from "../core/rules";
@@ -25,6 +27,7 @@ import type { PlanningMode } from "../worker/generate.worker";
 const PAGE = 40;
 
 export function Browse({
+  schedule,
   index,
   scenario,
   dispatch,
@@ -41,6 +44,7 @@ export function Browse({
   mobileBoard,
   onMobileBoardChange: setMobileBoard,
 }: {
+  schedule: Schedule;
   index: TermIndex;
   scenario: Scenario;
   dispatch: (a: Action) => void;
@@ -90,9 +94,7 @@ export function Browse({
       : tr("هیچ گروهی با داده ترم فعلی تطبیق نداشت؛ کدها و ترم گزارش را بررسی کنید.", "No groups match this semester; check the codes and semester.", "لا توجد مجموعات مطابقة؛ تحقق من الرموز والفصل."));
   };
 
-  const pickedGroups = Object.values(scenario.picks).flatMap(code => index.byCode.get(code) ?? []);
-  const activeGroups = [...pickedGroups, ...scenario.manualEvents.map(manualEventGroup)];
-  const report = findConflicts(activeGroups, { minExamGapDays: scenario.settings.minExamGapDays, blocks: scenario.settings.blocks });
+  const {picked: pickedGroups, allGroups: activeGroups, report, selectedUnits, scheduledUnits} = schedule;
   const conflictCount = report.conflicts.length + report.blocked.length;
   const colorOf = (course: string) => Math.max(0, scenario.courses.findIndex(c => c.course === course));
   const showManual = () => {
@@ -101,28 +103,25 @@ export function Browse({
     requestAnimationFrame(() => document.getElementById("manual-activities")?.scrollIntoView({ block: "start", behavior: "instant" }));
   };
   const dragging = drag ? index.byCode.get(drag.code) : null;
-  const previewGroups = [...pickedGroups.filter(g => !dragging || g.course !== dragging.course),
-    ...(dragging ? [dragging] : []), ...scenario.manualEvents.map(manualEventGroup)];
-  const previewReport = findConflicts(previewGroups);
-  const pickedUnits = pickedGroups.reduce((sum, group) => sum + group.units, 0);
-  const selectedUnits = scenario.courses.reduce((sum, course) => sum + (index.courses.get(course.course)?.units ?? 0), 0);
+  const previewGroups = dragging ? [...activeGroups.filter(g => g.course !== dragging.course), dragging] : activeGroups;
+  const previewReport = dragging ? findConflicts(previewGroups) : report;
   const dropGroup = useCallback((code: string) => {
     const group = index.byCode.get(code);
     if (!group) return;
-    const others = [...Object.values(scenario.picks).flatMap(code => index.byCode.get(code) ?? []).filter(g => g.course !== group.course), ...scenario.manualEvents.map(manualEventGroup)];
+    const others = activeGroups.filter(g => g.course !== group.course);
     const conflict = others.some(other => group.sessions.some(a => other.sessions.some(b => sessionsConflict(a, b))));
     if (conflict && !scenario.settings.allowClassConflicts) {
       setDragNotice(tr("این گروه تداخل کلاس دارد؛ برای مجازکردن، گزینهٔ ترم آخر را فعال کنید.", "Class overlap. Enable final-semester mode to allow it.", "هناك تعارض. فعّل خيار الفصل الأخير للسماح به."));
       return;
     }
     dispatch({ type: "pick", course: group.course, group });
-    setDragNotice(tr("گروه به برنامه اضافه شد.", "Group added to your plan.", "أُضيفت المجموعة إلى جدولك."));
-  }, [index, scenario, dispatch]);
+    setDragNotice(!hasWeeklySchedule(group) ? tr("گروه انتخاب شد اما زمان هفتگی ندارد.", "Group selected without a weekly time.", "تم اختيار مجموعة بلا موعد أسبوعي.") : tr("گروه به برنامه اضافه شد.", "Group added to your plan.", "أُضيفت المجموعة إلى جدولك."));
+  }, [index, scenario, dispatch, activeGroups]);
 
   return (
     <section className="planner-dashboard">
       <div className="planner-actions" role="region" aria-label={tr("اقدامات برنامه", "Planner actions", "إجراءات الجدول")}>
-        <div className="planner-overview"><span><strong>{fa(scenario.courses.length)}</strong> {tr("درس", "courses", "مقررات")}</span><span><strong>{faNumber(selectedUnits)}</strong> {tr("واحد", "credits", "وحدات")}</span>
+        <div className="planner-overview"><span><strong>{fa(schedule.selectedCount)}</strong> {tr("درس", "courses", "مقررات")}</span><span className={schedule.pending.length ? "warn-text" : ""} title={tr("واحدهای انتخابی", "Selected credits", "الوحدات المختارة")}><strong>{faNumber(selectedUnits)}</strong> {tr("واحد", "credits", "وحدات")}</span>
           <span className={conflictCount ? "planner-conflicts bad-text" : "planner-conflicts"} role="status">{conflictCount ? tr(`${fa(conflictCount)} تداخل`, `${conflictCount} conflicts`, `${fa(conflictCount)} تعارض`) : tr("بدون تداخل", "No conflicts", "لا تعارض")}</span>
           <button className="link exam-jump" onClick={() => document.getElementById("exam-schedule")?.scrollIntoView({ block: "start", behavior: "instant" })}>{tr("امتحان‌ها", "Exams", "الامتحانات")} {fa(pickedGroups.reduce((count, group) => count + group.exams.length, 0))} ↓</button>
           <ActionMenu label={tr("اقدامات بیشتر", "More actions", "إجراءات إضافية")}>
@@ -138,6 +137,7 @@ export function Browse({
       </div>
       <div className="course-workspace">
       <div className="course-library">
+      <ScheduleWarning schedule={schedule} />
       <ManualEvents key={scenario.id} scenario={scenario} dispatch={dispatch} open={manualOpen} onOpenChange={setManualOpen} />
       <div className="course-catalog" role="region" aria-label={tr("فهرست دروس", "Course catalog", "قائمة المقررات")} tabIndex={0}>
       <div className="card stack">
@@ -239,7 +239,7 @@ export function Browse({
       {generating && <ScheduleLoader>{tr("در حال بررسی محدودیت‌ها و چیدن برنامه…", "Checking constraints and building your schedule…", "جارٍ فحص القيود وترتيب جدولك…")}</ScheduleLoader>}
       <ul className="plain courses">
         {list.slice(0, shown).map((c) => (
-          <CourseCard key={c.course} c={c} index={index} scenario={scenario} dispatch={dispatch} showFaculty={found !== null} onDrag={setDrag} onDrop={dropGroup} />
+          <CourseCard schedule={schedule} key={c.course} c={c} index={index} scenario={scenario} dispatch={dispatch} showFaculty={found !== null} onDrag={setDrag} onDrop={dropGroup} />
         ))}
       </ul>
       {list.length > shown && (
@@ -248,22 +248,23 @@ export function Browse({
         </button>
       )}
       </div>
-      <Plan index={index} scenario={scenario} dispatch={dispatch} colorOf={colorOf} onBrowse={() => document.querySelector(".course-catalog")?.scrollIntoView({ block: "start" })} />
+      <Plan schedule={schedule} index={index} scenario={scenario} dispatch={dispatch} colorOf={colorOf} onBrowse={() => document.querySelector(".course-catalog")?.scrollIntoView({ block: "start" })} />
       </div>
       <div className="schedule-column">
       <aside id="course-timetable-preview" className={`browse-board ${mobileBoard ? "mobile-board-open" : ""} ${drag ? "is-dragging" : ""} ${drag?.over ? "drop-hover" : ""}`} data-schedule-drop="">
         <div className="board-heading"><div><span className="eyebrow">{tr("پیش‌نمایش زنده", "Live preview", "معاينة مباشرة")}</span><h2>{t("جدول هفتگی")}</h2></div>
-          <span className="credit-total">{faNumber(pickedUnits)} <small>{tr("واحد", "credits", "وحدات")}</small></span></div>
+          <span className="credit-total">{faNumber(scheduledUnits)} <small>{tr("واحد در جدول", "scheduled credits", "وحدات مجدولة")}</small></span></div>
         <p className="board-hint">{tr("گروه را با دستگیرهٔ «بکش» به این جدول بیاور.", "Use the Drag handle to bring a group here.", "استخدم مقبض السحب لإضافة مجموعة هنا.")}</p>
-        {generationApplied && <p className="small generation-feedback" role="status">{tr("برنامهٔ پیشنهادی در جدول اعمال شد.", "Suggested schedule applied to your timetable.", "تم تطبيق الجدول المقترح.")}</p>}
+        <ScheduleWarning schedule={schedule} />
+        {generationApplied && !schedule.pending.length && !schedule.conflicts.length && <p className="small generation-feedback" role="status">{tr("برنامهٔ پیشنهادی در جدول اعمال شد.", "Suggested schedule applied to your timetable.", "تم تطبيق الجدول المقترح.")}</p>}
         <WeekGrid groups={previewGroups} colorOf={course => Math.max(0, scenario.courses.findIndex(c => c.course === course))} />
         {previewReport.conflicts.length > 0 && <p className="conflict-banner" role="status">{tr("تداخل در برنامه", "Schedule conflict", "تعارض في الجدول")} · {fa(previewReport.conflicts.length)}</p>}
-        <div className="board-selected">{pickedGroups.map(group => <div key={group.code}><span>{group.name}</span><button className="link" aria-label={tr(`برداشتن ${group.name}`, `Remove ${group.name}`, `إزالة ${group.name}`)} onClick={() => dispatch({ type: "pick", course: group.course, group: null })}>×</button></div>)}</div>
+        <div className="board-selected">{pickedGroups.map(group => <div key={group.code}><span>{group.name}</span><StatusBadge status={schedule.byCourse.get(group.course)!.status} /><button className="link" aria-label={tr(`برداشتن ${group.name}`, `Remove ${group.name}`, `إزالة ${group.name}`)} onClick={() => dispatch({ type: "pick", course: group.course, group: null })}>×</button></div>)}</div>
         {dragNotice && <p className="small" role="status">{dragNotice}</p>}
       </aside>
       <ExamSchedule groups={pickedGroups} colorOf={colorOf} minGapDays={scenario.settings.minExamGapDays} />
       <Warnings report={report} />
-      <ScheduleExport index={index} scenario={scenario} colorOf={colorOf} />
+      <ScheduleExport schedule={schedule} index={index} scenario={scenario} colorOf={colorOf} />
       </div>
       </div>
       {dragNotice && !mobileBoard && <p className="mobile-drag-notice" role="status">{dragNotice}</p>}
@@ -276,6 +277,7 @@ export function Browse({
 }
 
 const CourseCard = memo(function CourseCard({
+  schedule,
   c,
   index,
   scenario,
@@ -284,6 +286,7 @@ const CourseCard = memo(function CourseCard({
   onDrag,
   onDrop,
 }: {
+  schedule: Schedule;
   c: CourseInfo;
   index: TermIndex;
   scenario: Scenario;
@@ -294,13 +297,14 @@ const CourseCard = memo(function CourseCard({
 }) {
   const faculties = [...new Set(c.departments.map((d) => index.data.departments[d]!.faculty))].join("، ");
   const [open, setOpen] = useState(false);
-  const inPlan = scenario.courses.some((x) => x.course === c.course);
+  const row = schedule.byCourse.get(c.course);
+  const inPlan = !!row;
   const gender = scenario.settings.gender;
   const groups = c.groups.filter((g) => genderAllowed(g, gender) && (!scenario.reportGroups || scenario.reportGroups.includes(g.code)));
   const teachers = [...new Set(groups.map(g => g.teacher.trim()).filter(Boolean))];
   const hidden = c.groups.length - groups.length;
-  const picked = scenario.picks[c.course];
-  const others = [...Object.entries(scenario.picks).filter(([course]) => course !== c.course).map(([, code]) => index.byCode.get(code)).filter((g) => g !== undefined), ...scenario.manualEvents.map(manualEventGroup)];
+  const picked = row?.group?.code;
+  const others = schedule.allGroups.filter(g => g.course !== c.course);
   const classClash = (g: typeof groups[number]) => others.some((other) => g.sessions.some((a) => other.sessions.some((b) => sessionsConflict(a, b))));
 
   return (
@@ -309,8 +313,9 @@ const CourseCard = memo(function CourseCard({
         <button className="link course-title" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="course-name">{fa(c.name)}</span>
           <span className="course-meta">
+            {row && <StatusBadge status={row.status} />}
             <span className="meta-code">{tr("کد", "Code", "الرمز")} <bdi>{fa(c.course)}</bdi></span>
-            <span className="meta-units">{faNumber(c.units)} {tr("واحد", "credits", "وحدات")}</span>
+            <span className="meta-units">{faNumber(row?.units ?? c.units)} {tr("واحد", "credits", "وحدات")}</span>
             <span className="meta-groups">{fa(groups.length)} {tr("گروه", "groups", "مجموعات")}</span>
           </span>
           {showFaculty && <span className="muted small">{faculties}</span>}
@@ -346,7 +351,7 @@ const CourseCard = memo(function CourseCard({
                   title={picked !== g.code && !scenario.settings.allowClassConflicts && classClash(g) ? tr("تداخل کلاس؛ برای مجاز کردن، گزینه ترم آخر را در تنظیمات فعال کنید.", "Class conflict; enable final-semester mode in settings to allow it.", "تعارض محاضرة؛ فعّل خيار الفصل الأخير للسماح به.") : undefined}
                   onClick={() => dispatch({ type: "pick", course: c.course, group: picked === g.code ? null : g })}
                 >
-                  {picked === g.code ? t("برداشتن از جدول") : t("گذاشتن در جدول")}
+                  {hasWeeklySchedule(g) ? (picked === g.code ? t("برداشتن از جدول") : t("گذاشتن در جدول")) : picked === g.code ? tr("لغو انتخاب گروه","Unselect group","إلغاء المجموعة") : tr("انتخاب بدون ساعت","Select without time","اختيار بلا موعد")}
                 </button>
                 <span className="muted small">{timesSummary(g)} {picked !== g.code && !scenario.settings.allowClassConflicts && classClash(g) && tr("— تداخل کلاس؛ گزینه ترم آخر را در تنظیمات فعال کنید.", "— Class conflict; enable final-semester mode in settings.", "— تعارض محاضرة؛ فعّل خيار الفصل الأخير في الإعدادات.")}</span>
               </div>

@@ -1,13 +1,15 @@
+import { StatusBadge } from "./ScheduleStatus";
+import type { Schedule, CourseStatus } from "../app/validateSchedule";
 import { ScheduleLoader } from "./ScheduleLoader";
 import { t, tr } from "../lib/i18n";
 /** FR-42: hand-made schedule with live warnings; FR-21, FR-22 per course; FR-40, FR-41 views. */
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { findConflicts, groupsConflict, sessionsConflict } from "../core/conflict";
 import { genderAllowed, unitLimits, unitsAllowed } from "../core/rules";
 import type { Day, Group } from "../core/types";
 import { DAY_NAMES } from "../core/time";
-import { manualEventGroup, newId } from "../app/scenario";
+import { newId } from "../app/scenario";
 import type { Action, Scenario } from "../app/scenario";
 import type { TermIndex } from "../app/termIndex";
 import { conflictText, groupTitle, sessionLabel, timesSummary, warningText } from "../lib/labels";
@@ -15,12 +17,14 @@ import { fa, faNumber, faReportTime } from "../lib/text";
 import { download, schedulePng } from "./exportPng";
 
 export function Plan({
+  schedule,
   index,
   scenario,
   dispatch,
   colorOf,
   onBrowse,
 }: {
+  schedule: Schedule;
   index: TermIndex;
   scenario: Scenario;
   dispatch: (a: Action) => void;
@@ -28,14 +32,10 @@ export function Plan({
   onBrowse: () => void;
 }) {
   const set = scenario.settings;
-  const picked = useMemo(
-    () => Object.values(scenario.picks).map((code) => index.byCode.get(code)).filter((g): g is Group => g !== undefined),
-    [scenario.picks, index],
-  );
-  const allGroups = useMemo(() => [...picked, ...scenario.manualEvents.map(manualEventGroup)], [picked, scenario.manualEvents]);
+  const {allGroups, pickedUnits: units, scheduledUnits} = schedule;
   let limits: ReturnType<typeof unitLimits> | null = null;
   try { limits = unitLimits({ gpa: set.gpa, standing: set.standing, manualMin: set.manualMin, manualMax: set.manualMax }); } catch { /* Settings shows the invalid range; keep the existing timetable usable. */ }
-  const units = picked.reduce((t, g) => t + g.units, 0);
+
 
 
   return (
@@ -46,18 +46,19 @@ export function Plan({
         </div>
         {scenario.courses.length === 0 && <p>{t("هنوز درسی به این برنامه اضافه نکرده‌اید.")} <button className="link" onClick={onBrowse}>{t("رفتن به فهرست دروس")}</button></p>}
         <ul className="plain stack">
-          {scenario.courses.map((c) => {
+          {schedule.rows.map(({choice:c,status,name,group}) => {
             const info = index.courses.get(c.course);
             return (
               <CourseRow
                 key={c.course}
                 course={c.course}
-                name={fa(info?.name ?? c.course)}
+                status={status}
+                name={fa(name)}
                 groups={(info?.groups ?? []).filter((g) => g.code === scenario.picks[c.course] || (genderAllowed(g, set.gender) && (!scenario.reportGroups || scenario.reportGroups.includes(g.code))))}
                 required={c.required}
                 excluded={c.excluded}
                 locked={c.locked}
-                pickedCode={scenario.picks[c.course]}
+                pickedCode={group?.code}
                 others={allGroups.filter((g) => g.course !== c.course)}
                 allowClassConflicts={set.allowClassConflicts}
                 color={colorOf(c.course)}
@@ -67,7 +68,7 @@ export function Plan({
           })}
         </ul>
         <p className={limits && unitsAllowed(units, limits) ? "small" : "small bad-text"}>
-          {tr("جمع واحدهای جدول", "Total credits", "إجمالي الوحدات")}: {faNumber(units)} ({limits ? `${tr("مجاز", "allowed", "المسموح")}: ${fa(limits.min)}–${fa(limits.max)}` : t("مقادیر واحد نامعتبر است.")})
+          {tr("جمع واحدهای جدول", "Total credits", "إجمالي الوحدات")}: {faNumber(scheduledUnits)} · {tr("واحد گروه‌های انتخابی", "Group credits", "وحدات المجموعات")}: {faNumber(units)} ({limits ? `${tr("مجاز", "allowed", "المسموح")}: ${fa(limits.min)}–${fa(limits.max)}` : t("مقادیر واحد نامعتبر است.")})
         </p>
       </div>
 
@@ -75,10 +76,8 @@ export function Plan({
   );
 }
 
-export function ScheduleExport({ index, scenario, colorOf }: { index: TermIndex; scenario: Scenario; colorOf: (course: string) => number }) {
-  const picked = Object.values(scenario.picks).flatMap(code => index.byCode.get(code) ?? []);
-  const allGroups = [...picked, ...scenario.manualEvents.map(manualEventGroup)];
-  const units = picked.reduce((sum, group) => sum + group.units, 0);
+export function ScheduleExport({ index, scenario, colorOf, schedule }: { schedule: Schedule; index: TermIndex; scenario: Scenario; colorOf: (course: string) => number }) {
+  const {picked, allGroups, scheduledUnits: units} = schedule;
   const [saving, setSaving] = useState(false);
   const singleDate = picked.flatMap(g => g.sessions.filter(s => s.day === null).map(s => ({g,s})));
   return (<div className="card plan-calendar">
@@ -92,7 +91,7 @@ export function ScheduleExport({ index, scenario, colorOf }: { index: TermIndex;
               try {
                 const blob = await schedulePng({
                   title: scenario.name,
-                  subtitle: `${fa(index.data.termTitle)}، ${faNumber(units)} واحد، داده گلستان: ${faReportTime(index.data.reportDate, index.data.reportTime)}`,
+                  subtitle: `${fa(index.data.termTitle)}، ${faNumber(units)} واحد در جدول از ${faNumber(schedule.selectedUnits)} واحد انتخابی، داده گلستان: ${faReportTime(index.data.reportDate, index.data.reportTime)}`,
                   footer: "ساخته‌شده با واحدچین — kh-27.github.io/vahedchin",
                   groups: allGroups,
                   colorOf,
@@ -173,6 +172,7 @@ export function Warnings({ report }: { report: ReturnType<typeof findConflicts> 
 function CourseRow(props: {
   course: string;
   name: string;
+  status: CourseStatus;
   groups: Group[];
   required: boolean;
   excluded: string[];
@@ -191,7 +191,7 @@ function CourseRow(props: {
   return (
     <li className="course-row" style={{ borderInlineStartColor: `var(--c${color % 10})` }}>
       <div className="row between wrap gap">
-        <strong>{name}</strong>
+        <strong>{name}</strong><StatusBadge status={props.status} />
         <div className="row gap">
           <label className="check small">
             <input type="checkbox" checked={required} onChange={(e) => dispatch({ type: "setRequired", course, required: e.target.checked })} />

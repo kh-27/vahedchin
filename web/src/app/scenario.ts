@@ -1,3 +1,4 @@
+import { matchesCourse, hasWeeklySchedule } from "../core/weekly";
 /** Scenarios: the user's chosen courses, picks and settings (FR-20 to FR-25, FR-42, FR-44, FR-71). */
 
 import type { TimeBlock } from "../core/conflict";
@@ -170,6 +171,7 @@ export function reducer(state: AppState, action: Action): AppState {
         })),
       );
     case "pick":
+      if (action.group && !matchesCourse(action.course, action.group)) return state;
       return update(state, (s) => {
         const old = s.picks[action.course];
         const snapshot = old ? withoutKey(s.snapshot, old) : { ...s.snapshot };
@@ -185,6 +187,8 @@ export function reducer(state: AppState, action: Action): AppState {
         };
       });
     case "applyCombination":
+      if (new Set(action.groups.map(g => g.course)).size !== action.groups.length ||
+          action.groups.some(g => !matchesCourse(g.course, g))) return state;
       return update(state, (s) => ({
         ...s,
         courses: action.replaceCourses
@@ -250,7 +254,7 @@ export function generateInput(s: Scenario, groups: readonly Group[]): GenerateIn
   }));
   const wanted = new Set(courses.map((c) => c.course));
   return {
-    groups: groups.filter((g) => wanted.has(g.course) && (!s.reportGroups || s.reportGroups.includes(g.code))),
+    groups: groups.filter((g) => matchesCourse(g.course,g) && wanted.has(g.course) && (!s.reportGroups || s.reportGroups.includes(g.code))),
     courses,
     limits: unitLimits({ gpa: set.gpa, standing: set.standing, manualMin: set.manualMin, manualMax: set.manualMax }),
     gender: set.gender,
@@ -270,7 +274,9 @@ export function smartInput(s: Scenario, groups: readonly Group[]): GenerateInput
     const current=s.courses.find(c=>c.course===course);
     return {course,required:!!current?.locked,excluded:current?.excluded ?? [],locked:current?.locked ?? null};
   });
-  return generateInput({...s,courses},eligible);
+  // Smart selection only maximizes credits that can actually be placed on the week.
+  // Retain choices so a locked but untimed group fails instead of bypassing its lock.
+  return generateInput({...s,courses},eligible.filter(hasWeeklySchedule));
 }
 
 export interface PickProblem {
@@ -284,7 +290,7 @@ export function pickProblems(s: Scenario, byCode: ReadonlyMap<string, Group>): P
   const out: PickProblem[] = [];
   for (const [course, code] of Object.entries(s.picks)) {
     const g = byCode.get(code);
-    if (!g) out.push({ course, code, kind: "missing" });
+    if (!g || !matchesCourse(course,g)) out.push({ course, code, kind: "missing" });
     else if (s.snapshot[code] !== undefined && s.snapshot[code] !== fingerprint(g)) out.push({ course, code, kind: "changed" });
   }
   return out;
@@ -343,6 +349,10 @@ export function normalizeScenario(x: unknown): Scenario | null {
       locked: typeof c.locked === "string" ? c.locked : null,
     });
   }
+  // Legacy backups may have a pick without a choice. Keep its original key for review.
+  for (const course of Object.keys(x.picks)) {
+    if (!courses.some(c => c.course === course)) courses.push({course, required:true, locked:null, excluded:[]});
+  }
   const st = isObj(x.settings) ? x.settings : {};
   const prefs = isObj(st.prefs) ? st.prefs : {};
   const standing = st.standing === "excellent" || st.standing === "probation" ? st.standing : "normal";
@@ -358,7 +368,7 @@ export function normalizeScenario(x: unknown): Scenario | null {
     id: x.id,
     name: x.name,
     term: x.term,
-    courses,
+    courses: [...new Map(courses.map(c => [c.course,c])).values()],
     manualEvents: Array.isArray(x.manualEvents) ? x.manualEvents.filter((v): v is ManualEvent => isObj(v) && typeof v.id === "string" && typeof v.name === "string" && v.name.length > 0 && Number.isInteger(v.day) && (v.day as number) >= 0 && (v.day as number) <= 6 && typeof v.start === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.start) && typeof v.end === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.end) && v.start < v.end && typeof v.place === "string") : [],
     reportGroups: Array.isArray(x.reportGroups) ? x.reportGroups.filter((code): code is string => typeof code === "string" && /^\d{7}_\d{2}$/.test(code)) : null,
     reportSourceCodes: Array.isArray(x.reportSourceCodes) ? [...new Set(x.reportSourceCodes.filter((code): code is string => typeof code === "string" && /^\d{7}_\d{2}$/.test(code)))] : null,

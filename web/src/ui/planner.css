@@ -122,3 +122,34 @@
   :lang(en) .week-head .full-day { display: none; }
   :lang(en) .week-head .short-day { display: inline; }
 }
+
+/* FR-81: keep the distinction visible even when the week is collapsed on phones. */
+.schedule-warning {
+  color: var(--warn);
+  background: color-mix(in srgb, currentColor 8%, var(--card));
+  padding: 8px 12px;
+  margin: 8px 0;
+  border-radius: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.schedule-warning summary { cursor: pointer; padding: 6px 0; }
+.schedule-warning summary span { display: inline-block; margin-inline-start: 8px; }
+.schedule-warning li { border-top: 1px solid var(--border); padding-block: 6px; color: var(--fg); }
+.schedule-warning li div { color: var(--warn); font-size: 12px; }
+@media (min-width:801px) { .course-library > .schedule-warning { display: none; } }
+.schedule-badge {
+  flex: none;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--warn);
+  background: color-mix(in srgb, currentColor 9%, var(--card));
+  border-radius: 7px;
+}
+.schedule-badge[data-status=scheduled] { color: var(--accent); }
+.schedule-badge:is([data-status=invalid],[data-status=conflict],[data-status=blocked]) { color: var(--bad); }
+.board-selected > div > span:first-child { min-width: 0; }
+.board-selected > div > .schedule-badge { max-width: 55%; }
+
+.board-heading { gap: 6px; flex-wrap: wrap; }
