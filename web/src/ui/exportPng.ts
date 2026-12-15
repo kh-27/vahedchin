@@ -1,3 +1,4 @@
+import { monitorPath, virtual } from "../lib/virtual";
 /** FR-45: the weekly table and the exam list as one PNG, drawn on a canvas (no libraries). */
 
 import { DAY_NAMES } from "../core/time";
@@ -155,8 +156,18 @@ export function draw(ctx: CanvasRenderingContext2D, input: PngInput): void {
       ctx.font = `bold 13px ${FONT}`;
       const lineH = 17;
       const room = Math.max(1, Math.floor((h - 22) / lineH));
-      const lines = wrap(ctx, fa(b.group.name), w - 10 - (b.mark ? 22 : 0), Math.min(3, room));
-      lines.forEach((t, k) => ctx.fillText(t, x + w - 5, y + 16 + k * lineH));
+      const icon = virtual(b.group,b.session) ? 17 : 0;
+      if (icon) {
+        ctx.save();
+        ctx.translate(x+w-20,y+4);
+        ctx.scale(.62,.62);
+        ctx.lineWidth=2;
+        ctx.strokeStyle=INK;
+        ctx.stroke(new Path2D(monitorPath));
+        ctx.restore();
+      }
+      const lines = wrap(ctx, fa(b.group.name), w - icon - 10 - (b.mark ? 22 : 0), Math.min(3, room));
+      lines.forEach((t, k) => ctx.fillText(t, x + w - icon - 5, y + 16 + k * lineH));
       ctx.font = `12px ${FONT}`;
       ctx.fillStyle = MUTED;
       const timeY = y + 16 + lines.length * lineH;

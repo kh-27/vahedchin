@@ -49,3 +49,27 @@
  .score-details table { font-size:10px; }
  .score-details th:first-child { width:37%; }
 }
+
+.combinations {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,510px),1fr)); gap:12px; align-items:start;}
+.combinations .combination-card {min-width:0; padding:14px; margin:0; border-radius:16px; overflow-wrap:anywhere;}
+.combination-card:has(.combination-preview-content) {grid-column:1/-1;}
+.combination-head {gap:8px;}
+.combination-badges {gap:6px;}
+.combination-score {display:flex; align-items:center; justify-content:center; min-width:0; padding:5px 10px; border-radius:9px;}
+.combination-score > span {position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden;}
+.combination-score strong {font-size:18px;}
+.combination-number,.combination-units {padding:6px 9px;}
+.combination-metrics {padding-block:7px; border-block:1px solid var(--border); gap:4px 12px; font-size:12px;}
+.suggestion-tags:empty {display:none;}
+.combination-card .score-details {border:0; padding:0;}
+.combination-card .score-details,.course-breakdown,.combination-card .combination-preview {margin-block-start:2px;}
+.combination-card .score-details summary,.combination-card .combination-preview {padding:6px 0;}
+.combination-card .apply-combination {font-size:12px; min-height:40px; padding:6px 12px;}
+@media(max-width:800px) {
+  .combination-card .combination-head {display:contents;}
+  .combinations .combination-card {display:flex; flex-direction:column; padding:12px;}
+  .combination-card .apply-combination {order:1; margin-top:8px; min-height:44px;}
+  .combination-card .combination-preview {align-self:flex-start;}
+  .combination-score strong {font-size:16px;}
+  .combination-number,.combination-units {font-size:11px;}
+}

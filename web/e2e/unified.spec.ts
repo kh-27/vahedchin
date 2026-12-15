@@ -36,17 +36,19 @@ test("multiple courses, manual edits, failed generation and report-safe restart"
  await arrange(page).click();
  await expect(page.getByText("هیچ ترکیب معتبری پیدا نشد.")).toBeVisible();
  await expect(page.locator(".board-selected > div")).toHaveCount(2);
- page.once("dialog", dialog=>dialog.dismiss());
+
  await page.getByRole("button",{name:"اقدامات بیشتر"}).click();
- await page.getByRole("button", {name:"شروع مجدد انتخاب واحد"}).click();
+ await page.getByRole("button", {name:"از نو بچین"}).click();
+  await page.locator(".restart-dialog").getByText("انصراف",{exact:true}).click();
  await expect(page.locator(".board-selected > div")).toHaveCount(2);
- page.once("dialog", dialog=>dialog.accept());
+
  await page.getByRole("button",{name:"اقدامات بیشتر"}).click();
- await page.getByRole("button", {name:"شروع مجدد انتخاب واحد"}).click();
+ await page.getByRole("button", {name:"از نو بچین"}).click();
+  await page.locator(".restart-dialog").getByText("بله، از نو بچین",{exact:true}).click();
  await expect(page.locator(".board-selected > div")).toHaveCount(0);
  await expect(page.locator(".browse-board .block")).toHaveCount(0);
  await expect(page.locator(".workspace-results")).toHaveCount(0);
- await expect(page.getByText(/تطبیق با دادهٔ ترم/)).toContainText("۴ گروه موجود، ۱ گروه ناموجود");
+ await expect(page.locator(".match-counts")).toContainText("۴ گروه منطبق× ۱ گروه نامنطبق");
  await openView(page, /تنظیمات/);
  await expect(page.getByLabel("کف دستی")).toHaveValue("۰");
  await openView(page, /دروس/);
@@ -54,7 +56,7 @@ test("multiple courses, manual edits, failed generation and report-safe restart"
  await expect(page.locator(".board-selected > div")).toHaveCount(1);
  await page.reload();
  await expect(page.locator(".board-selected")).toContainText("درس دو");
- await expect(page.getByText(/تطبیق با دادهٔ ترم/)).toContainText("۱ گروه ناموجود");
+ await expect(page.locator(".match-counts")).toContainText("۱ گروه نامنطبق");
 });
 
 test("generation is guarded and edits cancel stale work", async ({ page }) => {
@@ -99,9 +101,10 @@ test("unified planning, generation, reset and recovery", async ({page}) => {
  await arrange(page).click();
  await expect(page.locator(".board-selected")).toContainText(group.name,{timeout:15000});
  await page.reload(); await expect(page.locator(".board-selected")).toContainText(group.name);
- page.once("dialog", d=>d.accept());
+
  await page.getByRole("button",{name:"اقدامات بیشتر"}).click();
- await page.getByRole("button",{name:"شروع مجدد انتخاب واحد"}).click();
+ await page.getByRole("button",{name:"از نو بچین"}).click();
+  await page.locator(".restart-dialog").getByText("بله، از نو بچین",{exact:true}).click();
  await expect(page.locator(".board-selected > div")).toHaveCount(0);
  await expect(page.locator(".credit-total")).toContainText("۰");
  await search.fill(group.course); await page.getByRole("button",{name:"افزودن",exact:true}).first().click();

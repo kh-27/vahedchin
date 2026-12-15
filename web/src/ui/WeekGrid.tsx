@@ -1,3 +1,5 @@
+import { virtual } from "../lib/virtual";
+import { Virtual } from "./Virtual";
 import { useScheduleFlip } from "./motion";
 import { useState, useRef } from "react";
 import { t, tr } from "../lib/i18n";
@@ -36,7 +38,7 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
   const keyOf = (b: typeof blocks[number]) => [b.group.code, b.day, b.start, b.end, b.session.weekNumber, b.session.week, b.session.half, b.session.place].join(":");
   const detail = blocks.find(b => keyOf(b) === selected);
   const describe = (b: typeof blocks[number]) => [
-    fa(b.group.name), t(DAY_NAMES[b.day]!), fa(b.session.start) + "–" + fa(b.session.end),
+    fa(b.group.name), virtual(b.group,b.session) && tr("کلاس مجازی","Online class","محاضرة افتراضية"), t(DAY_NAMES[b.day]!), fa(b.session.start) + "–" + fa(b.session.end),
     b.group.teacher && fa(b.group.teacher), b.session.place && fa(b.session.place), weekLabel(b.session),
     b.conflict && tr("تداخل کلاس", "Class conflict", "تعارض محاضرة"),
   ].filter(Boolean).join(" — ");
@@ -52,7 +54,7 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
       <div className="agenda-days">{days.map(d => <button key={d} aria-pressed={day === d} onClick={() => setDay(d)}>{t(DAY_NAMES[d]!)}</button>)}</div>
       {blocks.filter(b => b.day === day).map(b => <button className={`agenda-class ${b.conflict ? "agenda-conflict" : ""}`} key={keyOf(b)} onClick={() => setSelected(keyOf(b))}>
         <bdi>{fa(b.session.start)}–{fa(b.session.end)}</bdi>
-        <strong>{fa(b.group.name)}</strong>
+        <strong><Virtual group={b.group} session={b.session}/>{fa(b.group.name)}</strong>
         <span>{b.group.teacher} {b.session.place && "· " + b.session.place}</span>
         {b.conflict && <small>{tr("تداخل کلاس", "Class overlap", "تعارض محاضرة")}</small>}
       </button>)}
@@ -102,7 +104,7 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
                     title={describe(b)}
                   >
                     {b.mark && <span className="mark">{b.mark}</span>}
-                    <span className="block-name">{fa(b.group.name)}</span>
+                    <span className="block-name"><Virtual group={b.group} session={b.session}/>{fa(b.group.name)}</span>
                     {b.group.teacher && <span className="block-detail">{fa(b.group.teacher)}</span>}
                     {b.session.place && <span className="block-detail">{fa(b.session.place)}</span>}
                     <span className="block-time">
@@ -117,7 +119,7 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
     </div>
     </div>
     {detail && <div className="week-selection card" role="status">
-      <p>{describe(detail)}</p>
+      <p><Virtual group={detail.group} session={detail.session}/>{describe(detail)}</p>
       <button className="link small-btn" onClick={() => setSelected(null)}>{tr("بستن", "Close", "إغلاق")}</button>
     </div>}
     </div>

@@ -3,7 +3,7 @@ import { group, session, exam } from "../core/test-utils";
 import type { TermData } from "../core/types";
 import { buildIndex } from "./termIndex";
 import { active, initialState, normalizeState, reducer, smartInput, generateInput } from "./scenario";
-import { resolveCombination, validateSchedule } from "./validateSchedule";
+import { resolveCombination, validateSchedule, validProposal } from "./validateSchedule";
 import { weekLayout } from "../ui/weekLayout";
 import { generate } from "../core/generate";
 import { generateSmart } from "../core/smart";
@@ -58,7 +58,7 @@ test("FR-81: blocked alternatives, overlap and manual events are distinct from w
   expect(result.byCourse.get(a.course)?.status).toBe("conflict");
   expect(result.sessionCount).toBe(2);
   expect(weekLayout(result.allGroups)?.blocks).toHaveLength(3);
-  expect(validateSchedule(active(reducer(manual,{type:"resetSelection"})),index).allGroups).toEqual([]);
+  expect(validateSchedule(active(reducer(manual,{type:"resetSelection"})),index).allGroups).toHaveLength(1);
 });
 
 test("FR-81: smart selection maximizes weekly credits, regular planning retains requested untimed courses and exam limits",()=>{
@@ -78,4 +78,14 @@ test("FR-81: invalid time cannot turn an incomplete group into a scheduled cours
   expect(result.rows[0]?.status).toBe("invalid");
   expect(result.scheduledUnits).toBe(0);
   expect(weekLayout(result.allGroups)?.blocks).toHaveLength(1);
+});
+
+test("FR-83: check the whole proposal before replacing picks",()=>{
+  const s=active(base);
+  const current={...s,reportGroups:[a.code,d.code],settings:{...s.settings,manualMin:0}};
+  expect(validProposal(current,[a],true)).toBe(true);
+  expect(validProposal(current,[b],true)).toBe(false);
+  expect(validProposal(current,[a,d],true)).toBe(false);
+  expect(validProposal({...current,settings:{...current.settings,allowClassConflicts:true}},[a,d],true)).toBe(true);
+  expect(validProposal({...current,settings:{...current.settings,manualMax:2}},[a],true)).toBe(false);
 });

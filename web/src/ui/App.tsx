@@ -1,5 +1,5 @@
 import { GeneralNotice, RuleDialog } from "./GeneralRules";
-import { resolveCombination, validateSchedule } from "../app/validateSchedule";
+import { resolveCombination, validateSchedule, validProposal } from "../app/validateSchedule";
 import { ActionMenu, Icon } from "./Controls";
 import { SettingsPanel } from "./SettingsPanel";
 import { Landing } from "./Landing";
@@ -186,7 +186,7 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
 
   const applyGroups = (codes: string[], replaceCourses = false) => {
     const groups = resolveCombination(codes,index);
-    if (!groups?.length || scenario.term !== data.term || (!replaceCourses && scenario.courses.some(c => c.required && !groups.some(g => g.course === c.course)))) {
+    if (!groups?.length || scenario.term !== data.term || !validProposal(scenario,groups,replaceCourses)) {
       setGen({status:"error", message:tr("گروه‌های پیشنهاد با درس‌های این ترم سازگار نیستند. برنامهٔ قبلی حفظ شد.", "Invalid suggestion for this semester. Your previous plan was kept.", "المجموعات غير صالحة لهذا الفصل. تم الاحتفاظ بالجدول السابق.")});
       return;
     }
@@ -194,9 +194,9 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
     const problem=actionIssue(scenario,action,index.general);
     if (problem) {setIssue(problem);return;}
     rawDispatch(action);
+    setMobileBoard(true);
     setApplied(true);
     setScheduleRevision(value=>value+1);
-    requestAnimationFrame(()=>document.getElementById("course-timetable-preview")?.scrollIntoView({block:"start",behavior:"instant"}));
   };
 
   const run = (mode: PlanningMode = "arrange") => {
@@ -299,23 +299,21 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
       {issue && <RuleDialog review={issue} close={()=>setIssue(null)} />}
       <GeneralNotice rules={scenario.settings.general} review={schedule.general} />
       <div className="workspace-view" ref={viewRef}>
-        <Browse schedule={schedule} index={index} scenario={scenario} dispatch={dispatch} faculty={place.faculty}
+        <Browse key={scenario.id} schedule={schedule} index={index} scenario={scenario} dispatch={dispatch} faculty={place.faculty}
           department={place.department} onGenerate={()=>run("arrange")} onSmart={()=>run("smart")} generating={gen.status === "running"} generationMode={generationMode} scheduleRevision={scheduleRevision} generationApplied={applied}
           mobileBoard={mobileBoard} onMobileBoardChange={setMobileBoard} onReset={() => {
-          if (!window.confirm(tr("انتخاب واحد و جدول این برنامه پاک شود؟", "Clear the selected courses and timetable?", "هل تريد مسح المقررات والجدول؟"))) return;
           const job = running.current; running.current = null; job?.cancel(); setGen({ status: "idle" }); setResultOpen(false);
           dispatch({ type: "resetSelection" });
           setMobileBoard(false);
         }}
-          onPlace={(faculty, department) => setPlace({ faculty, department })} />
+          onPlace={(faculty, department) => setPlace({ faculty, department })}>
         {resultOpen && <section className="workspace-results" aria-live="polite">
-          {gen.status === "done" && gen.result.results.length > 0 && applied && !schedule.general.blocked && !schedule.pending.length && !schedule.conflicts.length && <p role="status">{tr("برنامه در جدول اعمال شد.", "Schedule applied to timetable.", "تم تطبيق الجدول.")}</p>}
           <Results rules={scenario.settings.general} gen={gen} selectedCodes={schedule.picked.map(g=>g.code)} mode={generationMode} manualGroups={scenario.manualEvents.map(manualEventGroup)} index={index} colorOf={colorOf}
             canRun={generationMode === "smart" ? !!scenario.reportGroups?.length : scenario.courses.length > 0} onRun={()=>run(generationMode)} onCancel={() => { const job = running.current; running.current = null; job?.cancel(); setGen({ status: "idle" }); }}
             onApply={codes => applyGroups(codes,generationMode === "smart")} />
           <button disabled={gen.status === "running"} onClick={() => setResultOpen(false)}>{tr("بستن نتایج", "Close results", "إغلاق النتائج")}</button>
         </section>}
-
+        </Browse>
       </div>
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)}>
           <Suspense fallback={<ScheduleLoader>{tr("بارگیری تنظیمات…","Loading settings…","تحميل الإعدادات…")}</ScheduleLoader>}>

@@ -1,3 +1,4 @@
+import { Virtual } from "./Virtual";
 import { t, tr } from "../lib/i18n";
 /** FR-49: everything the PDF says about a group; FR-27 full-capacity badge. */
 
@@ -10,7 +11,7 @@ export function GroupDetails({ g, reportDate }: { g: Group; reportDate: string }
   return (
     <div className="group-details">
       <div className="row wrap gap">
-        <strong>{tr("گروه", "Group", "المجموعة")} {fa(g.group)}</strong>
+        <strong><Virtual group={g}/>{tr("گروه", "Group", "المجموعة")} {fa(g.group)}</strong>
         <span>{g.teacher || t("استاد نامشخص")}</span>
         <span className="tag">{t(GENDER[g.gender])}</span>
         <span className={`tag${full ? " bad" : ""}`} title={`${tr("ثبت‌نام تا زمان تهیه داده", "Enrolment as of the report", "التسجيل حتى تاريخ التقرير")} (${fa(reportDate)})`}>

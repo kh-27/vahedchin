@@ -1,6 +1,6 @@
 import { checkGeneral } from "../core/general";
 import { examsConflict, findConflicts, groupsConflict, sessionInBlock } from "../core/conflict";
-import { genderAllowed } from "../core/rules";
+import { genderAllowed, unitsAllowed, unitLimits } from "../core/rules";
 import type { Group } from "../core/types";
 import { hasWeeklySchedule, isWeekly, matchesCourse } from "../core/weekly";
 import { manualEventGroup, type Scenario } from "./scenario";
@@ -19,6 +19,24 @@ export function resolveCombination(codes: string[], index: TermIndex) {
     groups.push(group);
   }
   return groups;
+}
+
+/** Recheck the resolved proposal against current settings before committing a worker result. */
+export function validProposal(s:Scenario, groups:Group[], smart:boolean) {
+  const settings=s.settings;
+  if (!unitsAllowed(groups.reduce((sum,g)=>sum+g.units,0),unitLimits(settings))) return false;
+  const selected=new Map(groups.map(g=>[g.course,g]));
+  if (s.courses.some(c=> (!smart && c.required && !selected.has(c.course)) ||
+      (c.locked && (selected.has(c.course) || (smart && s.reportGroups?.some(code=>code.startsWith(c.course+"_")))) && selected.get(c.course)?.code!==c.locked))) return false;
+  for (const g of groups) {
+    const choice=s.courses.find(c=>c.course===g.course);
+    if ((!smart && !choice) || (smart && (!s.reportGroups || !hasWeeklySchedule(g))) ||
+        (s.reportGroups && !s.reportGroups.includes(g.code)) || choice?.excluded.includes(g.code) ||
+        settings.excludedTeachers.includes(g.teacher) || !genderAllowed(g,settings.gender)) return false;
+  }
+  const blocks=[...settings.blocks,...s.manualEvents];
+  const report=findConflicts(groups,{blocks});
+  return !report.blocked.length && !report.conflicts.some(c=>c.kind==="exam" || !settings.allowClassConflicts);
 }
 
 /** FR-81. Derived on every scenario change. No persisted copy of times, status or totals. */

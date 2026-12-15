@@ -1,3 +1,4 @@
+import { Virtual } from "./Virtual";
 import { StatusBadge } from "./ScheduleStatus";
 import type { Schedule, CourseStatus } from "../app/validateSchedule";
 import { ScheduleLoader } from "./ScheduleLoader";
@@ -112,7 +113,7 @@ export function ScheduleExport({ index, scenario, colorOf, schedule }: { schedul
             <ul className="plain">
               {singleDate.map(({ g, s }, i) => (
                 <li key={i}>
-                  {fa(g.name)}: {sessionLabel(s)}
+                  <Virtual group={g} session={s}/>{fa(g.name)}: {sessionLabel(s)}
                 </li>
               ))}
             </ul>
@@ -191,7 +192,7 @@ function CourseRow(props: {
   return (
     <li className="course-row" style={{ borderInlineStartColor: `var(--c${color % 10})` }}>
       <div className="row between wrap gap">
-        <strong>{name}</strong><StatusBadge status={props.status} />
+        <strong><Virtual group={groups.find(g=>g.code===pickedCode)}/>{name}</strong><StatusBadge status={props.status} />
         <div className="row gap">
           <label className="check small">
             <input type="checkbox" checked={required} onChange={(e) => dispatch({ type: "setRequired", course, required: e.target.checked })} />

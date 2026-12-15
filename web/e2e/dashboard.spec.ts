@@ -30,6 +30,7 @@ test("FR-75/76: actions stay reachable after catalog and page scrolling", async 
   await expect(page.locator("li.course")).toHaveCount(40);
   const list = page.locator(".course-catalog");
   await list.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(page.locator(".report-upload")).toBeInViewport();
   await expect(page.locator("li.course").last()).toBeInViewport();
   await expect(arrange(page)).toBeInViewport();
   expect(await arrange(page).evaluate(button => {
@@ -66,12 +67,14 @@ test("FR-75/76: actions stay reachable after catalog and page scrolling", async 
   await openView(page, /تنظیمات/); await page.getByLabel("کف دستی").fill("0"); await openView(page, /دروس/);
   await arrange(page).click();
   await expect(page.locator(".generation-feedback")).toBeVisible();
-  page.once("dialog", dialog=>dialog.accept());
+
   await page.getByRole("button",{name:"اقدامات بیشتر"}).click();
-  await page.getByRole("button",{name:"شروع مجدد انتخاب واحد",exact:true}).click();
+  await page.getByRole("button",{name:"از نو بچین",exact:true}).click();
+  await page.locator(".restart-dialog").getByText("بله، از نو بچین",{exact:true}).click();
   await expect(page.locator(".course-row")).toHaveCount(0);
-  await expect(page.locator(".manual-events > ul > li")).toHaveCount(0);
-  await expect(page.locator(".browse-board .block")).toHaveCount(0);
+  await expect(page.locator(".manual-events > ul > li")).toHaveCount(1);
+  await expect(page.locator(".browse-board .block")).toHaveCount(1);
+  await expect(page.locator(".previous-exams .exams li").first()).toBeVisible();
   await expect(page.locator(".exam-summary [data-stat=total] strong")).toHaveText("۰");
   await expect(page.locator(".workspace-results")).toHaveCount(0);
   await expect(page.getByRole("searchbox")).toHaveValue("درس تست");

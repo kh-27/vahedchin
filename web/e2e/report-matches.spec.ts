@@ -11,21 +11,22 @@ test("report match details persist and generation starts from course browsing", 
   await page.locator("textarea").fill(group.code + "\n" + missing);
   await page.getByRole("button", { name: "بررسی کدها" }).click();
   await page.getByRole("button", { name: "تأیید و نمایش درس‌ها" }).click();
-  await expect(page.getByText(/تطبیق با دادهٔ ترم/)).toContainText("۱ گروه موجود، ۱ گروه ناموجود");
+  await expect(page.locator(".match-counts")).toContainText("۱ گروه منطبق× ۱ گروه نامنطبق");
   await page.getByText(/کدهای موجود در گزارش که/).click();
   await expect(page.locator(".report-preview").filter({ hasText: "۹۹۹۹۹۹۹_۹۹" })).toContainText("۹۹۹۹۹۹۹_۹۹");
   await openView(page, /تنظیمات/);
   await page.getByLabel("کف دستی").fill("0");
   await openView(page, /دروس/);
-  await expect(page.getByText(/تطبیق با دادهٔ ترم/)).toContainText("۱ گروه ناموجود");
+  await expect(page.locator(".match-counts")).toContainText("۱ گروه نامنطبق");
   await page.getByRole("button", { name: "افزودن", exact: true }).first().click();
   await page.locator("section").getByRole("button", { name: "چیدن خودکار", exact: true }).click();
   await expect(page.locator(".workspace-results")).toBeVisible();
   await expect(page.getByText(/ترکیب معتبر/).first()).toBeVisible();
   await page.reload();
   await openView(page, /دروس/);
-  await expect(page.getByText(/تطبیق با دادهٔ ترم/)).toContainText("۱ گروه موجود، ۱ گروه ناموجود");
-  await page.getByRole("button", { name: "حذف فیلتر" }).click();
-  await expect(page.getByText(/تطبیق با دادهٔ ترم/)).toHaveCount(0);
+  await expect(page.locator(".match-counts")).toContainText("۱ گروه منطبق× ۱ گروه نامنطبق");
+  await page.getByRole("button",{name:"مدیریت گزارش"}).click();
+  await page.getByRole("button", { name: "حذف گزارش" }).click();
+  await expect(page.locator(".match-counts")).toHaveCount(0);
 });
 

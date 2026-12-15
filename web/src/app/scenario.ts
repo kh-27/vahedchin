@@ -37,7 +37,10 @@ export interface Scenario {
   term: string;
   courses: ScenarioCourse[];
   manualEvents: ManualEvent[];
-  /** Allowed group codes from report 212; null means no report filter. */
+  /** Only confirmed metadata, never the PDF bytes or full report text. */
+  reportInfo?: { name:string; number:string } | undefined;
+  previousExamCodes?: string[];
+  /** Allowed group codes from report 211/212. Null disables filtering. */
   reportGroups: string[] | null;
   reportSourceCodes?: string[] | null;
   /** The schedule: course -> chosen group code (manual or from a generated result). */
@@ -74,7 +77,7 @@ export function newId(): string {
 }
 
 export function createScenario(term: string, name: string, settings: Settings = DEFAULT_SETTINGS): Scenario {
-  return { id: newId(), name, term, courses: [], manualEvents: [], reportGroups: null, reportSourceCodes: null, picks: {}, snapshot: {}, settings, updatedAt: Date.now() };
+  return { id: newId(), name, term, courses: [], manualEvents: [], previousExamCodes: [], reportGroups: null, reportSourceCodes: null, picks: {}, snapshot: {}, settings, updatedAt: Date.now() };
 }
 
 export function initialState(term: string): AppState {
@@ -89,7 +92,7 @@ export function fingerprint(g: Group): string {
 
 export type Action =
   | { type: "resetSelection" }
-  | { type: "setReportGroups"; codes: string[] | null; sourceCodes?: string[] }
+  | { type: "setReportGroups"; codes: string[] | null; sourceCodes?: string[]; info?: Scenario["reportInfo"] }
   | { type: "addManualEvent"; event: ManualEvent }
   | { type: "removeManualEvent"; id: string }
   | { type: "addCourse"; course: string }
@@ -161,8 +164,8 @@ export function reducer(state:AppState,action:Action):AppState {
 export function reduceWithCatalog(state: AppState, action: Action, catalog?:Catalog): AppState {
   if (actionIssue(active(state),action,catalog)) return state;
   switch (action.type) {
-    case "resetSelection": return update(state, s => ({ ...s, courses: [], picks: {}, snapshot: {}, manualEvents: [] }));
-    case "setReportGroups": return update(state, (s) => ({ ...s, reportGroups: action.codes, reportSourceCodes: action.codes === null ? null : (action.sourceCodes ?? action.codes) }));
+    case "resetSelection": return update(state, s => ({ ...s, courses: [], picks: {}, snapshot: {}, previousExamCodes: Object.keys(s.picks).length ? Object.values(s.picks) : s.previousExamCodes ?? [] }));
+    case "setReportGroups": return update(state, (s) => ({ ...s, reportInfo: action.codes ? action.info : undefined, reportGroups: action.codes, reportSourceCodes: action.codes === null ? null : (action.sourceCodes ?? action.codes) }));
     case "addManualEvent": return update(state, (s) => ({ ...s, manualEvents: [...s.manualEvents, action.event] }));
     case "removeManualEvent": return update(state, (s) => ({ ...s, manualEvents: s.manualEvents.filter((event) => event.id !== action.id) }));
     case "addCourse":
@@ -400,6 +403,8 @@ export function normalizeScenario(x: unknown): Scenario | null {
     term: x.term,
     courses: [...new Map(courses.map(c => [c.course,c])).values()],
     manualEvents: Array.isArray(x.manualEvents) ? x.manualEvents.filter((v): v is ManualEvent => isObj(v) && typeof v.id === "string" && typeof v.name === "string" && v.name.length > 0 && Number.isInteger(v.day) && (v.day as number) >= 0 && (v.day as number) <= 6 && typeof v.start === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.start) && typeof v.end === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.end) && v.start < v.end && typeof v.place === "string") : [],
+    previousExamCodes: Array.isArray(x.previousExamCodes) ? x.previousExamCodes.filter((v): v is string => typeof v==="string" && /^\d{7}_\d{2}$/.test(v)) : [],
+    reportInfo: isObj(x.reportInfo) && typeof x.reportInfo.name==="string" ? { name:x.reportInfo.name.slice(0,255), number:(x.reportInfo.number==="211" || x.reportInfo.number==="212") ? x.reportInfo.number : "" } : undefined,
     reportGroups: Array.isArray(x.reportGroups) ? x.reportGroups.filter((code): code is string => typeof code === "string" && /^\d{7}_\d{2}$/.test(code)) : null,
     reportSourceCodes: Array.isArray(x.reportSourceCodes) ? [...new Set(x.reportSourceCodes.filter((code): code is string => typeof code === "string" && /^\d{7}_\d{2}$/.test(code)))] : null,
     picks: x.picks,

@@ -168,3 +168,59 @@
 .rule-dialog h2 { font-size:17px; }
 .rule-dialog p,.general-notice,.course-family { font-size:13px; line-height:1.9; }
 .rule-dialog .primary { width:100%; margin-top:14px; }
+
+/* FR-83: independent sticky report controls and compact planning surfaces. */
+.report-bar {
+  position:sticky; top:76px; z-index:25; display:flex; align-items:center;
+  gap:6px; min-width:0; padding:4px 6px; border:1px solid var(--border);
+  background:var(--card); border-radius:14px; box-shadow:0 3px 12px #0000000a;
+}
+.report-bar .report-upload {
+  color:var(--accent); background:var(--bg); border:0; min-height:40px;
+  padding:4px 10px; font-size:12px; font-weight:700; gap:6px; border-radius:10px;
+  flex-wrap:nowrap; justify-content:center;
+}
+.report-upload:only-child { flex:1; }
+.report-file { display:grid; flex:1; min-width:0; font-size:12px; line-height:1.55; padding-inline:4px; color:var(--accent); }
+.pending-file { overflow-wrap:anywhere; }
+.report-file bdi { color:var(--muted); font-size:11px; }
+.report-file > * { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.report-bar .action-menu > button { display:grid; place-items:center; padding:0; width:40px; min-height:40px; }
+.report-matches, .report-panel { scroll-margin-block-start:145px; }
+.report-matches summary,.course-breakdown summary,.previous-exams summary { font-size:12px; color:var(--accent); cursor:pointer; padding-block:5px; }
+.match-counts {display:flex; gap:6px; flex-wrap:wrap; font-weight:600; color:var(--accent); font-size:12px;}
+.match-counts span {padding:4px 9px; border-radius:8px; background:var(--card);}
+.restart-dialog { background:var(--card); color:var(--fg); width:min(390px,92vw); border:1px solid var(--border); border-radius:20px; padding:20px; }
+.restart-dialog::backdrop { background:#04171499; }
+.restart-dialog p { margin-block:14px; font-size:14px; }
+.restart-dialog form { justify-content:flex-end; }
+.restart-dialog button { min-height:44px; }
+.restart-dialog .restart-selection,.planner-actions .restart-selection { color:var(--bad); background:color-mix(in srgb,var(--bad) 10%,var(--card)); }
+.virtual {display:inline-flex; vertical-align:middle; margin-inline-end:3px; cursor:help; line-height:1;}
+.virtual-tip {position:fixed; z-index:100; transform:translateX(-50%); background:var(--fg); color:var(--bg); padding:5px 10px; border-radius:8px; font-size:12px; pointer-events:none;}
+.browse-board:focus {outline:none;}
+.course-catalog .course-teachers { margin-top:6px; padding-top:5px; }
+.course-catalog .course-head > button:not(.course-title) { font-size:12px; padding:5px 9px; min-height:40px; }
+.course-catalog .course-meta { gap:4px; }
+.previous-exams { margin-block:10px; }
+@media(min-width:801px) {
+  .planner-dashboard {--library-width:max(330px,37%);}
+  .course-workspace {grid-template-columns:var(--library-width) minmax(0,1fr);}
+  .report-bar {width:var(--library-width); height:52px; margin-bottom:-52px;}
+  .course-library {padding-top:60px;}
+  .workspace-results {scroll-margin-top:138px;}
+  .manual-events, .plan-courses {scroll-margin-top:140px;}
+  .course-catalog {max-height:clamp(340px,58svh,740px);}
+  .course-library {scroll-margin-top:145px;}
+  .browse-board .week {--week-height:clamp(340px,55svh,640px);}
+}
+@media(max-width:800px) {
+  .workspace-results {scroll-margin-top:62px;}
+  .report-bar {top:3px; padding:3px 5px;}
+  .browse-board.mobile-board-open,.manual-events,#exam-schedule,.report-panel,.report-matches { scroll-margin-top:62px; }
+  .course-catalog .courses > .course { padding:9px; margin-block-end:6px; }
+  .course-catalog .course-name { font-size:14px; }
+  .course-catalog .field input[type=search] { min-height:40px; }
+  .course-catalog { max-height:58svh; }
+  .browse-board .week {--week-height:clamp(270px,49svh,490px);}
+}

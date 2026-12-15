@@ -12,7 +12,7 @@ async function fixture(page:Page) {
   ["9000002_01","درس دوم",6,1,"10:00","12:00","1405/10/15"],
   ["9000003_01","درس سوم",5,3,"08:00","10:00","1405/10/20"],
   ["9000009_01","برنامه قبلی",3,5,"08:00","10:00","1405/10/29"],
- ].map(([code,name,units,day,start,end,date])=>({...base,code,course:String(code).split("_")[0],group:String(code).split("_")[1],name,units,gender:"mixed",teacher:"استاد تست",sessions:[{kind:"lecture",type:"theory",day,date:null,start,end,week:"all",half:null,place:"کلاس ۱",weekNumber:null}],exams:[{kind:"final",date,start:"08:00",end:"10:00"}]}));
+ ].map(([code,name,units,day,start,end,date])=>({...base,code,course:String(code).split("_")[0],group:String(code).split("_")[1],name,units,gender:"mixed",teacher:"استاد تست",sessions:[{kind:"lecture",type:"theory",day,date:null,start,end,week:"all",half:null,place:code==="9000002_01"?"کلاس مجازی":code==="9000003_01"?"":"کلاس ۱",weekNumber:null}],exams:[{kind:"final",date,start:"08:00",end:"10:00"}]}));
  await page.route("**/data/4051.json",route=>route.fulfill({json:term}));
 }
 async function importReport(page:Page) {
@@ -42,6 +42,9 @@ test("FR-77/78/79: PDF enables smart proposals, previews preserve the old plan a
  await expect(page.locator(".board-selected")).toContainText("برنامه قبلی");
  await expect(page.locator(".credit-total")).toContainText("۳");
  const second=cards.nth(1);const expected=(await second.getAttribute("data-codes"))!.split("|").sort();
+ await expect(second.locator(".combination-courses")).toBeHidden();
+ await second.locator(".course-breakdown summary").click();
+ await expect(second.locator(".combination-courses .virtual")).toHaveCount(1);
  await second.getByText("جزئیات امتیاز",{exact:true}).click();
  await expect(second.locator(".score-details tbody tr")).toHaveCount(8);
  await second.getByRole("button",{name:"پیش‌نمایش جدول و امتحان‌ها",exact:true}).click();
@@ -57,7 +60,27 @@ test("FR-77/78/79: PDF enables smart proposals, previews preserve the old plan a
  await expect(page.locator(".exam-summary [data-stat=total] strong")).toHaveText("۳");
  await expect(page.locator(".planner-conflicts")).toHaveText("بدون تداخل");
  await expect(second.locator(".applied-label")).toBeVisible();
- await page.reload();await expect(page.locator(".credit-total")).toContainText("۱۹");
+ await expect(page.locator(".browse-board .generation-feedback")).toBeInViewport();
+ await expect(page.locator(".browse-board .block .virtual")).toHaveCount(1);
+ await expect(page.locator(".course-row .virtual")).toHaveCount(1);
+ await page.locator(".browse-board .block .virtual").click();
+ await expect(page.locator(".virtual-tip")).toHaveText("کلاس مجازی");
+ const [download]=await Promise.all([page.waitForEvent("download"),page.locator(".plan-calendar button").click()]);
+ const bytes=readFileSync((await download.path())!);
+ // Sunday is the second column. Sample the monitor frame at 10:00 in the decoded 2x PNG.
+ const pixels=await page.evaluate(async data=>{
+   const img=new Image();
+   img.src="data:image/png;base64,"+data;
+   await img.decode();
+   const ctx=document.createElement("canvas").getContext("2d")!;
+   ctx.canvas.width=img.width;ctx.canvas.height=img.height;
+   ctx.drawImage(img,0,0);
+   const x=1024-992/6-2-20, y=141+120*.95+4;
+   const rgba=ctx.getImageData(Math.round(x*2),y*2,30,30).data;
+   return [...rgba].filter((v,i)=>i%4===0&&v<100).length;
+ },bytes.toString("base64"));
+ expect(pixels).toBeGreaterThan(65);
+ await page.reload();await expect(page.locator(".report-file")).toContainText("report-212.pdf");await expect(page.locator(".credit-total")).toContainText("۱۹");
  expect(await page.locator(".course-row > select").evaluateAll(elements=>elements.map(e=>(e as HTMLSelectElement).value).sort())).toEqual(expected);
  expect(await page.locator(".browse-board .block").evaluateAll(elements=>elements.map(e=>e.getAttribute("data-group")).sort())).toEqual(expected);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);
@@ -89,4 +112,31 @@ test("manual automatic arrangement still applies immediately and a different com
  expect(await page.locator(".browse-board .block").evaluateAll(elements=>elements.map(e=>e.getAttribute("data-group")).sort())).toEqual(expected);
  await expect(page.locator(".credit-total")).toContainText("۱۹");
  await expect(page.locator(".exam-summary [data-stat=total] strong")).toHaveText("۳");
+});
+
+test("FR-83: replacement is transactional and confirmed file survives restart and reload",async({page})=>{
+  await fixture(page);await open(page);await importReport(page);
+  await page.locator(".course-catalog").evaluate(el=>el.scrollTop=el.scrollHeight);
+  const bar=page.locator(".report-bar");
+  await expect(bar).toBeInViewport();
+  await expect(bar).toContainText("۲۱۲");
+  const upload=bar.locator("input");
+  await upload.setInputFiles({name:"invalid.pdf",mimeType:"application/pdf",buffer:reportPdf(["9999999_99"])});
+  await expect(page.locator(".report-panel [role=status]")).toContainText("هیچ گروهی");
+  await expect(bar).toContainText("report-212.pdf");
+  await upload.setInputFiles({name:"report-211.pdf",mimeType:"application/pdf",buffer:reportPdf(["9000002_01"])});
+  await expect(page.locator(".pending-file")).toHaveText("report-211.pdf");
+  await expect(bar).toContainText("report-212.pdf");
+  await page.getByText("تأیید و نمایش درس‌ها",{exact:true}).click();
+  await expect(page.locator(".match-counts")).toContainText("۱ گروه منطبق");
+  await page.locator(".course-title").click();
+  await page.getByRole("button",{name:"گذاشتن در جدول",exact:true}).click();
+  await page.getByRole("button",{name:"اقدامات بیشتر"}).click();
+  await page.getByRole("button",{name:"از نو بچین",exact:true}).click();
+  await page.getByRole("button",{name:"بله، از نو بچین"}).click();
+  await page.reload();
+  await expect(bar).toContainText("report-211.pdf");
+  await expect(page.locator(".course-row")).toHaveCount(0);
+  await expect(page.locator(".previous-exams")).toContainText("درس دوم");
+  await expect(page.locator(".smart-enroll")).toBeEnabled();
 });

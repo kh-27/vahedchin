@@ -1,3 +1,5 @@
+import { virtual } from "../lib/virtual";
+import { Virtual } from "./Virtual";
 import { reviewHistory } from "../lib/generalReport";
 import { subjects, lookup } from "../core/general";
 import { ScheduleWarning, StatusBadge } from "./ScheduleStatus";
@@ -12,7 +14,7 @@ import { findConflicts } from "../core/conflict";
 import { t, tr } from "../lib/i18n";
 /** FR-47 department browsing, FR-48 search across all courses, FR-49 group details, FR-26 gender. */
 
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useRef, useCallback, useEffect, useMemo, useState } from "react";
 import { sessionsConflict } from "../core/conflict";
 import { codesFromText } from "../lib/reportCodes";
 import { readGolestanReport } from "../lib/report212";
@@ -23,12 +25,13 @@ import { timesSummary } from "../lib/labels";
 import { fa, faNumber, latinDigits } from "../lib/text";
 import { GroupDetails } from "./GroupDetails";
 import { ManualEvents, Plan, ScheduleExport, Warnings } from "./Plan";
-import { ExamSchedule } from "./ExamList";
+import { ExamList, ExamSchedule } from "./ExamList";
 import type { PlanningMode } from "../worker/generate.worker";
 
 const PAGE = 40;
 
 export function Browse({
+  children,
   schedule,
   index,
   scenario,
@@ -46,6 +49,7 @@ export function Browse({
   mobileBoard,
   onMobileBoardChange: setMobileBoard,
 }: {
+  children: React.ReactNode;
   schedule: Schedule;
   index: TermIndex;
   scenario: Scenario;
@@ -66,12 +70,23 @@ export function Browse({
   const [drag, setDrag] = useState<DragPosition | null>(null);
   const [dragNotice, setDragNotice] = useState("");
   const [manualOpen, setManualOpen] = useState(false);
-  useEffect(() => { if (scheduleRevision > 0) setMobileBoard(true); }, [scheduleRevision, setMobileBoard]);
+  const resetDialog = useRef<HTMLDialogElement>(null);
+  const lastRevision = useRef(scheduleRevision);
   useEffect(() => {
-    if (!mobileBoard || !window.matchMedia("(max-width: 800px)").matches) return;
-    const frame = requestAnimationFrame(() => document.getElementById("course-timetable-preview")?.scrollIntoView({ block: "start", behavior: "instant" }));
+    const applied = scheduleRevision !== lastRevision.current;
+    lastRevision.current = scheduleRevision;
+    if (!mobileBoard || (!applied && !matchMedia("(max-width: 800px)").matches)) return;
+    const board = document.getElementById("course-timetable-preview");
+    if (!board) return;
+    const motion = applied && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const frame = requestAnimationFrame(() => {
+      if (applied) board.querySelector(".week-scroll")?.scrollTo(0,0);
+      board.scrollIntoView({block:"start",behavior: motion ? "smooth" : "instant"});
+      if(applied) board.focus({preventScroll:true});
+      if(motion) board.animate([{boxShadow:"0 0 0 3px var(--accent)"},{boxShadow:"0 0 0 0 transparent"}],{delay:400,duration:950});
+    });
     return () => cancelAnimationFrame(frame);
-  }, [mobileBoard]);
+  }, [mobileBoard,scheduleRevision]);
   useEffect(() => { if (Object.keys(scenario.picks).length === 0) setDragNotice(""); }, [scenario.picks, scenario.id]);
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);
@@ -89,14 +104,12 @@ export function Browse({
 
   const [history,setHistory]=useState<{passed:string[];review:string[]}>({passed:[],review:[]});
   const [confirmed,setConfirmed]=useState<string[]>([]);
-  useEffect(()=>{
-    setPendingGroups(null);
-    setHistory({passed:[],review:[]});
-    setConfirmed([]);
-    setReportText("");
-    setReportMessage("");
-  },[scenario.id]);
-  const reviewReport = (pairs: string[], lines: string[]) => {
+  const [pendingInfo,setPendingInfo] = useState<Scenario["reportInfo"]>();
+  const reviewReport = (pairs: string[], lines: string[], name="") => {
+    const header=latinDigits(lines.slice(0,20).join(" "));
+    const number=header.match(/(?:گزارش|report)\s*(?:شماره)?\s*[:：-]?\s*(21[12])(?!\d)/i)?.[1]
+      ?? latinDigits(name).match(/(?:^|[^0-9])(21[12])(?![0-9])/)?.[1] ?? "";
+    setPendingInfo({name,number});
     const result=reviewHistory(pairs,lines,index.general);
     setHistory(result);
     setConfirmed(result.passed);
@@ -110,6 +123,28 @@ export function Browse({
   };
 
   const {picked: pickedGroups, allGroups: activeGroups, report, selectedUnits, scheduledUnits} = schedule;
+  async function importPdf(file:File) {
+    setMobileBoard(false);
+    setReading(true);
+    setHistory({passed:[],review:[]});
+    setPendingGroups(null);
+    setReportMessage("");
+    try {
+      const lines:string[]=[];
+      const codes = await readGolestanReport(file,lines);
+      reviewReport(codes,lines,file.name);
+    } catch (error) {
+      setReportMessage(reportError(error));
+    } finally {
+      setReading(false);
+      requestAnimationFrame(()=>reportPanel.current?.scrollIntoView({block:"start"}));
+    }
+  }
+  const reportPanel=useRef<HTMLDivElement>(null);
+  const previousExams = (scenario.previousExamCodes ?? []).flatMap(code=>{
+    const group=index.byCode.get(code);
+    return group?.exams.length ? [group] : [];
+  });
   const conflictCount = report.conflicts.length + report.blocked.length;
   const colorOf = (course: string) => Math.max(0, scenario.courses.findIndex(c => c.course === course));
   const showManual = () => {
@@ -141,7 +176,7 @@ export function Browse({
           <button className="link exam-jump" onClick={() => document.getElementById("exam-schedule")?.scrollIntoView({ block: "start", behavior: "instant" })}>{tr("امتحان‌ها", "Exams", "الامتحانات")} {fa(pickedGroups.reduce((count, group) => count + group.exams.length, 0))} ↓</button>
           <ActionMenu label={tr("اقدامات بیشتر", "More actions", "إجراءات إضافية")}>
           <button className="quick-manual" onClick={showManual}>{tr("افزودن فعالیت دستی", "Add an activity", "إضافة نشاط يدوي")}</button>
-          <button className="restart-selection" onClick={onReset}>{tr("شروع مجدد انتخاب واحد", "Restart course selection", "بدء اختيار المقررات من جديد")}</button>
+          <button className="restart-selection" onClick={()=>resetDialog.current?.showModal()}><span aria-hidden="true">↻ </span>{tr("از نو بچین","Start over","ابدأ من جديد")}</button>
           </ActionMenu>
         </div>
         <div className="planner-action-buttons">
@@ -149,6 +184,34 @@ export function Browse({
           <button className="smart-enroll secondary" disabled={!reportCodes?.size || reading || generating} title={reportCodes?.size ? tr("پیشنهاد درس و گروه از درس‌های مجاز گزارش؛ ابتدا پیش‌نمایش، سپس اعمال", "Suggest eligible courses from your report; preview before applying", "اقتراح مقررات مسموحة من التقرير؛ معاينة ثم تطبيق") : tr("ابتدا گزارش ۲۱۱ یا ۲۱۲ را وارد و تأیید کنید", "Import and confirm report 211 or 212 first", "استورد تقرير ٢١١ أو ٢١٢ وأكده أولاً")} onClick={onSmart}>{generating && generationMode === "smart" ? tr("در حال پیشنهاد…", "Finding suggestions…", "جارٍ الاقتراح…") : tr("انتخاب واحد هوشمند", "Smart course selection", "اختيار المقررات الذكي")}</button>
           <button className="mobile-board-toggle" aria-controls="course-timetable-preview" aria-expanded={mobileBoard} onClick={() => setMobileBoard(!mobileBoard)} aria-label={mobileBoard ? tr("بازگشت به درس‌ها", "Back to courses", "العودة للمقررات") : tr("نمایش جدول", "Show timetable", "عرض الجدول")}><Icon name={mobileBoard ? "list" : "calendar"} /></button>
         </div>
+      </div>
+      <dialog className="restart-dialog" ref={resetDialog} aria-labelledby="restart-heading">
+        <h2 id="restart-heading">{tr("از نو بچین؟","Start over?","البدء من جديد؟")}</h2>
+        <p>{tr("تمام دروس انتخاب‌شده و برنامه هفتگی فعلی پاک می‌شوند و می‌توانید انتخاب واحد را از ابتدا شروع کنید.","Clear all selected courses and start planning again.","سيتم مسح المقررات المختارة والجدول الحالي لتبدأ من جديد.")}</p>
+        <p className="small muted">{tr("فعالیت‌ها، امتحان‌های قبلی، گزارش و تنظیمات حفظ می‌شوند.","Activities, previous exams, report and preferences are kept.","تُحفظ الأنشطة والامتحانات السابقة والتقرير والإعدادات.")}</p>
+        <form method="dialog" className="row wrap gap">
+          <button autoFocus>{tr("انصراف","Cancel","إلغاء")}</button>
+          <button className="restart-selection" onClick={onReset}>{tr("بله، از نو بچین","Yes, start over","نعم، ابدأ من جديد")}</button>
+        </form>
+      </dialog>
+      <div className="report-bar">
+        {reportCodes && <div className="report-file" role="status">
+          <strong>✓ {tr("گزارش","Report","تقرير")} {fa(scenario.reportInfo?.number || "211/212")} {tr("بارگذاری شد","loaded","محمّل")}</strong>
+          {scenario.reportInfo?.name && <bdi title={scenario.reportInfo.name}>{scenario.reportInfo.name}</bdi>}
+        </div>}
+        <label className="report-upload">
+          <span aria-hidden="true">↑</span>
+          {reading ? tr("در حال خواندن…","Reading…","جارٍ التحميل…") : reportCodes ? tr("جایگزینی","Replace","استبدال") : tr("بارگذاری گزارش ۲۱۱/۲۱۲","Upload report 211/212","رفع تقرير ٢١١/٢١٢")}
+          <input type="file" accept="application/pdf,.pdf" disabled={reading} onChange={e=>{
+            const file=e.target.files?.[0];
+            e.target.value="";
+            if(file) void importPdf(file);
+          }}/>
+        </label>
+        {reportCodes && <ActionMenu label={tr("مدیریت گزارش","Manage report","إدارة التقرير")}>
+          <button onClick={()=>{setMobileBoard(false);requestAnimationFrame(()=>reportPanel.current?.scrollIntoView({block:"start"}));}}>{tr("جزئیات تطبیق","Match details","تفاصيل المطابقة")}</button>
+          <button className="bad-text" disabled={reading} onClick={()=>{dispatch({type:"setReportGroups",codes:null});setReportMessage("");setPendingGroups(null);setHistory({passed:[],review:[]});setReportText("");}}>{tr("حذف گزارش","Remove report","حذف التقرير")}</button>
+        </ActionMenu>}
       </div>
       <div className="course-workspace">
       <div className="course-library">
@@ -212,14 +275,11 @@ export function Browse({
         )}
       </div>
 
-      <div className="report-panel stack">
-        <label className="report-upload">
-          <span className="upload-icon" aria-hidden="true">↑</span>
-          <strong>{tr("گزارش ۲۱۱ یا ۲۱۲ گلستان", "Golestan report 211 or 212", "تقرير گلستان ٢١١ أو ٢١٢")}</strong>
-          <span className="upload-action">{tr("بارگذاری PDF", "Upload PDF", "تحميل PDF")}</span>
-          <input type="file" accept="application/pdf,.pdf" disabled={reading} onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; setReading(true); setHistory({passed:[],review:[]}); setPendingGroups(null); setReportMessage(""); try { const lines:string[]=[]; const codes = await readGolestanReport(file,lines); reviewReport(codes,lines); } catch (error) { setReportMessage(reportError(error)); } finally { setReading(false); } }} /></label>
+      <div ref={reportPanel} className="report-panel stack">
+        {reportMessage && <p role="status" className="small">{reportMessage}</p>}
         {!!history.review.length && <p className="warn-text small">{tr("تطبیق نام یا کد نیازمند بررسی است. سابقهٔ قبولی خودکار ثبت نشد.","Check these names or codes. No pass was inferred.","تحقق من الأسماء أو الرموز. لم يُسجّل اجتياز تلقائي.")} {fa(history.review.join(" / "))}</p>}
         {pendingGroups && <div className="card stack">
+          {pendingInfo?.name && <bdi className="small pending-file">{pendingInfo.name}</bdi>}
           <p className="small muted">{tr("گزارش مجازها کارنامه نیست. سوابق قبولی را در تنظیمات ← قواعد دروس عمومی بررسی کنید.","Check prior passes in Settings → General education rules. Eligibility alone does not establish a pass.","راجع المقررات المجتازة في الإعدادات. الإتاحة لا تثبت الاجتياز.")}</p>
           {!!history.passed.length && <fieldset className="history-confirm">
             <legend>{tr("تأیید قبولی‌های گزارش","Confirm passed courses","تأكيد المقررات المجتازة")}</legend>
@@ -231,10 +291,20 @@ export function Browse({
             const group = index.byCode.get(code)!;
             return <li key={code}>{group.name} · <bdi>{fa(code)}</bdi> · {group.teacher}</li>;
           })}</ul>
+          <button className="link" onClick={()=>{
+            setPendingGroups(null);
+            setHistory({passed:[],review:[]});
+            setReportMessage("");
+          }}>{tr("انصراف","Cancel","إلغاء")}</button>
           <button className="primary" onClick={() => {
             const general=scenario.settings.general;
             if(confirmed.length) dispatch({type:"settings",patch:{general:{...general,passed:[...new Set([...general.passed,...confirmed])]}}});
-            if(pendingGroups.length) dispatch({ type: "setReportGroups", codes: pendingGroups, sourceCodes: pendingSource });
+            if(pendingGroups.length) dispatch({ type: "setReportGroups", codes: pendingGroups, sourceCodes: pendingSource, info:pendingInfo });
+            setQuery("");
+            document.querySelector(".course-catalog")?.scrollTo(0,0);
+            document.querySelector(".report-text-fallback")?.removeAttribute("open");
+            setReportText("");
+            setHistory({passed:[],review:[]});
             setShown(PAGE);
             setPendingGroups(null);
             setReportMessage("");
@@ -251,9 +321,7 @@ export function Browse({
           </button>
         </details>
         {reading && <ScheduleLoader>{tr("در حال خواندن گروه‌های درسی از گزارش…", "Reading course groups from the report…", "جارٍ قراءة مجموعات المقررات من التقرير…")}</ScheduleLoader>}
-        {reportCodes && <ReportMatches codes={scenario.reportSourceCodes ?? scenario.reportGroups!} index={index} legacy={!scenario.reportSourceCodes} />}
-        {reportCodes && <p className="small muted">{tr("انتخاب واحد هوشمند از همین درس‌های مجازِ گزارش پیشنهاد می‌سازد؛ فقط پس از انتخاب شما اعمال می‌شود.", "Smart selection uses the eligible courses in this report. Your confirmation applies a suggestion.", "يستخدم الاختيار الذكي المقررات المسموحة في التقرير، ولا يطبق الاقتراح إلا بعد اختيارك.")}</p>}
-        {reportMessage && <p role="status" className="small">{reportMessage}</p>}{reportCodes && <div className="row wrap gap"><span>{tr("فیلتر گزارش فعال است", "Report filter is active", "تصفية التقرير مفعّلة")}</span><button className="secondary small-btn" onClick={() => { dispatch({ type: "setReportGroups", codes: null }); setReportMessage(""); }}>{tr("حذف فیلتر", "Clear filter", "إزالة التصفية")}</button></div>}
+        {reportCodes && !pendingGroups && <ReportMatches codes={scenario.reportSourceCodes ?? scenario.reportGroups!} index={index} legacy={!scenario.reportSourceCodes} />}
       </div>
       {found && (
         <p className="muted small search-count">
@@ -277,22 +345,27 @@ export function Browse({
       <Plan schedule={schedule} index={index} scenario={scenario} dispatch={dispatch} colorOf={colorOf} onBrowse={() => document.querySelector(".course-catalog")?.scrollIntoView({ block: "start" })} />
       </div>
       <div className="schedule-column">
-      <aside id="course-timetable-preview" className={`browse-board ${mobileBoard ? "mobile-board-open" : ""} ${drag ? "is-dragging" : ""} ${drag?.over ? "drop-hover" : ""}`} data-schedule-drop="">
+      <aside tabIndex={-1} id="course-timetable-preview" className={`browse-board ${mobileBoard ? "mobile-board-open" : ""} ${drag ? "is-dragging" : ""} ${drag?.over ? "drop-hover" : ""}`} data-schedule-drop="">
         <div className="board-heading"><div><span className="eyebrow">{tr("پیش‌نمایش زنده", "Live preview", "معاينة مباشرة")}</span><h2>{t("جدول هفتگی")}</h2></div>
           <span className="credit-total">{faNumber(scheduledUnits)} <small>{tr("واحد در جدول", "scheduled credits", "وحدات مجدولة")}</small></span></div>
-        <p className="board-hint">{tr("گروه را با دستگیرهٔ «بکش» به این جدول بیاور.", "Use the Drag handle to bring a group here.", "استخدم مقبض السحب لإضافة مجموعة هنا.")}</p>
+        <p className="board-hint">{tr("گروه را به جدول بکشید.", "Use the Drag handle to bring a group here.", "استخدم مقبض السحب لإضافة مجموعة هنا.")}</p>
         <ScheduleWarning schedule={schedule} />
-        {generationApplied && !schedule.general.blocked && !schedule.pending.length && !schedule.conflicts.length && <p className="small generation-feedback" role="status">{tr("برنامهٔ پیشنهادی در جدول اعمال شد.", "Suggested schedule applied to your timetable.", "تم تطبيق الجدول المقترح.")}</p>}
+        {generationApplied && !schedule.general.blocked && !schedule.pending.length && !schedule.conflicts.length && <p className="small generation-feedback" role="status">{tr("برنامه با موفقیت اعمال شد", "Suggested schedule applied to your timetable.", "تم تطبيق الجدول المقترح.")}</p>}
         <WeekGrid groups={previewGroups} colorOf={course => Math.max(0, scenario.courses.findIndex(c => c.course === course))} />
         {previewReport.conflicts.length > 0 && <p className="conflict-banner" role="status">{tr("تداخل در برنامه", "Schedule conflict", "تعارض في الجدول")} · {fa(previewReport.conflicts.length)}</p>}
-        <div className="board-selected">{pickedGroups.map(group => <div key={group.code}><span>{group.name}</span><StatusBadge status={schedule.byCourse.get(group.course)!.status} /><button className="link" aria-label={tr(`برداشتن ${group.name}`, `Remove ${group.name}`, `إزالة ${group.name}`)} onClick={() => dispatch({ type: "pick", course: group.course, group: null })}>×</button></div>)}</div>
+        <div className="board-selected">{pickedGroups.map(group => <div key={group.code}><span><Virtual group={group}/>{group.name}</span><StatusBadge status={schedule.byCourse.get(group.course)!.status} /><button className="link" aria-label={tr(`برداشتن ${group.name}`, `Remove ${group.name}`, `إزالة ${group.name}`)} onClick={() => dispatch({ type: "pick", course: group.course, group: null })}>×</button></div>)}</div>
         {dragNotice && <p className="small" role="status">{dragNotice}</p>}
       </aside>
       <ExamSchedule groups={pickedGroups} colorOf={colorOf} minGapDays={scenario.settings.minExamGapDays} />
+      {!!previousExams.length && <details className="card previous-exams" open={!pickedGroups.length}>
+        <summary>{tr("امتحان‌های برنامهٔ قبلی","Previous plan exams","امتحانات الجدول السابق")}</summary>
+        <ExamList groups={previousExams} colorOf={colorOf} minGapDays={scenario.settings.minExamGapDays}/>
+      </details>}
       <Warnings report={report} />
       <ScheduleExport schedule={schedule} index={index} scenario={scenario} colorOf={colorOf} />
       </div>
       </div>
+      {children}
       {dragNotice && !mobileBoard && <p className="mobile-drag-notice" role="status">{dragNotice}</p>}
       {drag && createPortal(<>
         <div className="drag-ghost" style={{ left: drag.x + 14, top: drag.y - 20 }}>{dragging?.name}</div>
@@ -339,7 +412,7 @@ const CourseCard = memo(function CourseCard({
     <li className={`card course${inPlan ? " in-plan" : ""}`}>
       <div className="course-head">
         <button className="link course-title" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span className="course-name">{fa(c.name)}</span>
+          <span className="course-name"><Virtual group={row?.group ?? (groups.every(g=>virtual(g)) ? groups[0] : undefined)}/>{fa(c.name)}</span>
           <span className="course-meta">
             {row && <StatusBadge status={row.status} />}
             <span className="meta-code">{tr("کد", "Code", "الرمز")} <bdi>{fa(c.course)}</bdi></span>
@@ -410,9 +483,12 @@ function reportError(error: unknown) {
 function ReportMatches({ codes, index, legacy }: { codes: string[]; index: TermIndex; legacy: boolean }) {
   const matched = codes.filter(code => index.byCode.has(code));
   const missing = codes.filter(code => !index.byCode.has(code));
-  return <div className="card stack">
+  return <div className="report-matches">
     {legacy && <p className="small muted">{tr("این فیلتر از نسخهٔ قبلی است؛ برای شمارش کدهای ناموجود، گزارش را دوباره وارد کنید.", "Older filter; import the report again to count missing codes.", "هذا فلتر قديم؛ أعد إدخال التقرير لحساب الرموز الغائبة.")}</p>}
-    <strong>{legacy ? tr(`${fa(matched.length)} گروه تطبیق‌یافته`, `${matched.length} matched groups`, `${fa(matched.length)} مجموعة مطابقة`) : tr(`تطبیق با دادهٔ ترم — ${fa(matched.length)} گروه موجود، ${fa(missing.length)} گروه ناموجود`, `Semester data — ${matched.length} matched, ${missing.length} missing groups`, `بيانات الفصل — ${fa(matched.length)} مجموعة مطابقة، ${fa(missing.length)} مجموعة غير موجودة`)}</strong>
+    <div className="match-counts">
+      <span>✓ {fa(matched.length)} {tr("گروه منطبق","matched groups","مجموعة مطابقة")}</span>
+      {!legacy && <span className={missing.length?"bad-text":"muted"}>× {fa(missing.length)} {tr("گروه نامنطبق","unmatched groups","مجموعة غير مطابقة")}</span>}
+    </div>
     <details>
       <summary>{tr("گروه‌های تطبیق‌یافته", "Matched groups", "المجموعات المطابقة")} ({fa(matched.length)})</summary>
       <ul className="plain report-preview">{matched.map(code => {

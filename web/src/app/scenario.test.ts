@@ -85,7 +85,7 @@ describe("settings and several scenarios", () => {
     const before = active(state);
     const untouched = state.scenarios[0];
     state = reducer(state, { type: "resetSelection" });
-    expect(active(state)).toMatchObject({ courses: [], picks: {}, snapshot: {}, manualEvents: [] });
+    expect(active(state)).toMatchObject({ courses: [], picks: {}, snapshot: {}, manualEvents: before.manualEvents, previousExamCodes:[g1.code] });
     expect(active(state).settings).toEqual(before.settings);
     expect(active(state).reportGroups).toEqual(before.reportGroups);
     expect(active(state).reportSourceCodes).toEqual(before.reportSourceCodes);
