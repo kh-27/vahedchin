@@ -1,3 +1,5 @@
+import { checkGeneral, type GeneralRules } from "../core/general";
+import { GeneralNotice } from "./GeneralRules";
 import { resolveCombination } from "../app/validateSchedule";
 import { hasWeeklySchedule } from "../core/weekly";
 import { useEffect, useState } from "react";
@@ -15,8 +17,8 @@ import { ExamList } from "./ExamList";
 
 export type GenState = {status:"idle"} | {status:"running";startedAt:number} | {status:"done";result:WorkerResult} | {status:"error";message:string};
 const PAGE=20;
-export function Results({gen,index,colorOf,onCancel,onRun,onApply,canRun,manualGroups,mode,selectedCodes}: {
-  gen:GenState;index:TermIndex;colorOf:(course:string)=>number;onCancel:()=>void;onRun:()=>void;onApply:(codes:string[])=>void;canRun:boolean;manualGroups:Group[];mode:PlanningMode;selectedCodes:string[];
+export function Results({rules,gen,index,colorOf,onCancel,onRun,onApply,canRun,manualGroups,mode,selectedCodes}: {
+  rules:GeneralRules;gen:GenState;index:TermIndex;colorOf:(course:string)=>number;onCancel:()=>void;onRun:()=>void;onApply:(codes:string[])=>void;canRun:boolean;manualGroups:Group[];mode:PlanningMode;selectedCodes:string[];
 }) {
   const [shown,setShown]=useState(PAGE);
   const [open,setOpen]=useState<number|null>(null);
@@ -53,6 +55,7 @@ export function Results({gen,index,colorOf,onCancel,onRun,onApply,canRun,manualG
           <div className="combination-badges"><span className="combination-number">{tr("ترکیب","Combination","الجدول")} {fa(i+1)}</span><div className={"combination-score score-"+band}><span>{tr("امتیاز تطابق","Match score","درجة التطابق")}</span><strong>{faNumber(displayScore(res.score))} <small>{tr("از ۱۰","/ 10","من ١٠")}</small></strong><span>{scoreLabel(res.score)}</span></div><span className="combination-units">{faNumber(res.units)} {tr("واحد","credits","وحدات")}</span></div>
           <button className="primary apply-combination" onClick={()=>onApply(res.codes)}>{smart?tr("اعمال این برنامه","Apply this schedule","تطبيق هذا الجدول"):t("انتخاب این برنامه")}</button>
         </div>
+        <GeneralNotice rules={rules} review={checkGeneral(groups.map(g=>g.course),rules,index.general,smart)} />
         {missing.length>0&&<p className="warn-text small">{tr("بدون زمان هفتگی", "No weekly time", "بلا موعد أسبوعي")} · {missing.map(g=>fa(g.name)).join("، ")} · {faNumber(res.units-missing.reduce((sum,g)=>sum+g.units,0))} {tr("واحد در جدول", "scheduled credits", "وحدات مجدولة")}</p>}
         {isActive&&!missing.length&&!conflicts.length&&<p className="small applied-label" role="status">{tr("این ترکیب در جدول فعال است.","This combination is active in your timetable.","هذا الجدول مطبق حالياً.")}</p>}
         {smart&&<div className="suggestion-tags">{i===0&&<span>{tr("بیشترین واحد · بهترین تطابق","Most credits · best match","أكثر وحدات · أفضل تطابق")}</span>}{i===compact&&<span>{tr("فشرده‌ترین پیشنهاد","Most compact suggestion","الاقتراح الأكثر تقارباً")}</span>}{i===balanced&&<span>{tr("متعادل‌ترین پیشنهاد","Most balanced suggestion","الاقتراح الأكثر توازناً")}</span>}</div>}

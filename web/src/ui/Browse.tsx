@@ -1,3 +1,5 @@
+import { reviewHistory } from "../lib/generalReport";
+import { subjects, lookup } from "../core/general";
 import { ScheduleWarning, StatusBadge } from "./ScheduleStatus";
 import type { Schedule } from "../app/validateSchedule";
 import { hasWeeklySchedule } from "../core/weekly";
@@ -85,11 +87,24 @@ export function Browse({
   const found = useMemo(() => (query.trim() ? search(index, query, reportCodes ? index.courses.size : 200) : null), [index, query, reportCodes]);
   const list: CourseInfo[] = found ? found.results.filter((c) => !reportCodes || c.groups.some((g) => reportCodes.has(g.code))) : reportCourses ?? (department !== null ? (index.byDepartment.get(department) ?? []) : []);
 
-  const reviewReport = (codes: string[]) => {
+  const [history,setHistory]=useState<{passed:string[];review:string[]}>({passed:[],review:[]});
+  const [confirmed,setConfirmed]=useState<string[]>([]);
+  useEffect(()=>{
+    setPendingGroups(null);
+    setHistory({passed:[],review:[]});
+    setConfirmed([]);
+    setReportText("");
+    setReportMessage("");
+  },[scenario.id]);
+  const reviewReport = (pairs: string[], lines: string[]) => {
+    const result=reviewHistory(pairs,lines,index.general);
+    setHistory(result);
+    setConfirmed(result.passed);
+    const codes=result.eligible;
     setPendingSource(codes);
     const matches = codes.filter(code => index.byCode.has(code));
-    setPendingGroups(matches.length ? matches : null);
-    setReportMessage(matches.length
+    setPendingGroups(matches.length || result.passed.length ? matches : null);
+    setReportMessage(!matches.length && result.passed.length ? "" : matches.length
       ? tr(`${fa(matches.length)} گروه تطبیق یافت؛ ${fa(codes.length - matches.length)} گروه در داده فعلی نبود. فهرست را بررسی و تأیید کنید.`, `${matches.length} groups matched; ${codes.length - matches.length} were absent. Review and confirm.`, `طابقت ${fa(matches.length)} مجموعة؛ غابت ${fa(codes.length - matches.length)} مجموعة. راجع النتائج وأكّدها.`)
       : tr("هیچ گروهی با داده ترم فعلی تطبیق نداشت؛ کدها و ترم گزارش را بررسی کنید.", "No groups match this semester; check the codes and semester.", "لا توجد مجموعات مطابقة؛ تحقق من الرموز والفصل."));
   };
@@ -150,6 +165,7 @@ export function Browse({
             onKeyDown={(e) => {
               const code = latinDigits(query.trim());
               if (e.key === "Enter" && !e.nativeEvent.isComposing && list.length === 1 && list[0]?.course === code) {
+                e.preventDefault();
                 dispatch({ type: "addCourse", course: code });
               }
             }}
@@ -201,18 +217,28 @@ export function Browse({
           <span className="upload-icon" aria-hidden="true">↑</span>
           <strong>{tr("گزارش ۲۱۱ یا ۲۱۲ گلستان", "Golestan report 211 or 212", "تقرير گلستان ٢١١ أو ٢١٢")}</strong>
           <span className="upload-action">{tr("بارگذاری PDF", "Upload PDF", "تحميل PDF")}</span>
-          <input type="file" accept="application/pdf,.pdf" disabled={reading} onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; setReading(true); setPendingGroups(null); setReportMessage(""); try { const codes = await readGolestanReport(file); reviewReport(codes); } catch (error) { setReportMessage(reportError(error)); } finally { setReading(false); } }} /></label>
+          <input type="file" accept="application/pdf,.pdf" disabled={reading} onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; setReading(true); setHistory({passed:[],review:[]}); setPendingGroups(null); setReportMessage(""); try { const lines:string[]=[]; const codes = await readGolestanReport(file,lines); reviewReport(codes,lines); } catch (error) { setReportMessage(reportError(error)); } finally { setReading(false); } }} /></label>
+        {!!history.review.length && <p className="warn-text small">{tr("تطبیق نام یا کد نیازمند بررسی است. سابقهٔ قبولی خودکار ثبت نشد.","Check these names or codes. No pass was inferred.","تحقق من الأسماء أو الرموز. لم يُسجّل اجتياز تلقائي.")} {fa(history.review.join(" / "))}</p>}
         {pendingGroups && <div className="card stack">
+          <p className="small muted">{tr("گزارش مجازها کارنامه نیست. سوابق قبولی را در تنظیمات ← قواعد دروس عمومی بررسی کنید.","Check prior passes in Settings → General education rules. Eligibility alone does not establish a pass.","راجع المقررات المجتازة في الإعدادات. الإتاحة لا تثبت الاجتياز.")}</p>
+          {!!history.passed.length && <fieldset className="history-confirm">
+            <legend>{tr("تأیید قبولی‌های گزارش","Confirm passed courses","تأكيد المقررات المجتازة")}</legend>
+            {subjects.filter(s=>history.passed.includes(s.id)).map(s=><label className="check" key={s.id}>
+              <input type="checkbox" checked={confirmed.includes(s.id)} onChange={e=>setConfirmed(e.target.checked ? [...confirmed,s.id] : confirmed.filter(id=>id!==s.id))}/>{s.title}
+            </label>)}
+          </fieldset>}
           <ul className="plain report-preview">{pendingGroups.map(code => {
             const group = index.byCode.get(code)!;
             return <li key={code}>{group.name} · <bdi>{fa(code)}</bdi> · {group.teacher}</li>;
           })}</ul>
           <button className="primary" onClick={() => {
-            dispatch({ type: "setReportGroups", codes: pendingGroups, sourceCodes: pendingSource });
+            const general=scenario.settings.general;
+            if(confirmed.length) dispatch({type:"settings",patch:{general:{...general,passed:[...new Set([...general.passed,...confirmed])]}}});
+            if(pendingGroups.length) dispatch({ type: "setReportGroups", codes: pendingGroups, sourceCodes: pendingSource });
             setShown(PAGE);
             setPendingGroups(null);
             setReportMessage("");
-          }}>{tr("تأیید و نمایش درس‌ها", "Confirm and show courses", "تأكيد وعرض المقررات")}</button>
+          }}>{!pendingGroups.length ? tr("تأیید سوابق","Confirm history","تأكيد السجل") : tr("تأیید و نمایش درس‌ها", "Confirm and show courses", "تأكيد وعرض المقررات")}</button>
         </div>}
         <details className="report-text-fallback">
           <summary>{tr("ورود با متن کپی‌شدهٔ گزارش", "Paste report text", "لصق نص التقرير")}</summary>
@@ -220,7 +246,7 @@ export function Browse({
             <span>{tr("متن گزارش یا کد درس و گروه، مثل 1916021_01", "Report text or course/group codes, e.g. 1916021_01", "نص التقرير أو رموز المقرر والمجموعة، مثل 1916021_01")}</span>
             <textarea rows={4} value={reportText} onChange={e => setReportText(e.target.value)} />
           </label>
-          <button disabled={reading || !reportText.trim()} onClick={() => reviewReport(codesFromText(reportText))}>
+          <button disabled={reading || !reportText.trim()} onClick={() => reviewReport(codesFromText(reportText),reportText.split(/\r?\n/))}>
             {tr("بررسی کدها", "Review codes", "فحص الرموز")}
           </button>
         </details>
@@ -256,7 +282,7 @@ export function Browse({
           <span className="credit-total">{faNumber(scheduledUnits)} <small>{tr("واحد در جدول", "scheduled credits", "وحدات مجدولة")}</small></span></div>
         <p className="board-hint">{tr("گروه را با دستگیرهٔ «بکش» به این جدول بیاور.", "Use the Drag handle to bring a group here.", "استخدم مقبض السحب لإضافة مجموعة هنا.")}</p>
         <ScheduleWarning schedule={schedule} />
-        {generationApplied && !schedule.pending.length && !schedule.conflicts.length && <p className="small generation-feedback" role="status">{tr("برنامهٔ پیشنهادی در جدول اعمال شد.", "Suggested schedule applied to your timetable.", "تم تطبيق الجدول المقترح.")}</p>}
+        {generationApplied && !schedule.general.blocked && !schedule.pending.length && !schedule.conflicts.length && <p className="small generation-feedback" role="status">{tr("برنامهٔ پیشنهادی در جدول اعمال شد.", "Suggested schedule applied to your timetable.", "تم تطبيق الجدول المقترح.")}</p>}
         <WeekGrid groups={previewGroups} colorOf={course => Math.max(0, scenario.courses.findIndex(c => c.course === course))} />
         {previewReport.conflicts.length > 0 && <p className="conflict-banner" role="status">{tr("تداخل در برنامه", "Schedule conflict", "تعارض في الجدول")} · {fa(previewReport.conflicts.length)}</p>}
         <div className="board-selected">{pickedGroups.map(group => <div key={group.code}><span>{group.name}</span><StatusBadge status={schedule.byCourse.get(group.course)!.status} /><button className="link" aria-label={tr(`برداشتن ${group.name}`, `Remove ${group.name}`, `إزالة ${group.name}`)} onClick={() => dispatch({ type: "pick", course: group.course, group: null })}>×</button></div>)}</div>
@@ -299,6 +325,8 @@ const CourseCard = memo(function CourseCard({
   const [open, setOpen] = useState(false);
   const row = schedule.byCourse.get(c.course);
   const inPlan = !!row;
+  const match=lookup(c.course,index.general);
+  const bucket=match.subject?.bucket;
   const gender = scenario.settings.gender;
   const groups = c.groups.filter((g) => genderAllowed(g, gender) && (!scenario.reportGroups || scenario.reportGroups.includes(g.code)));
   const teachers = [...new Set(groups.map(g => g.teacher.trim()).filter(Boolean))];
@@ -327,6 +355,10 @@ const CourseCard = memo(function CourseCard({
           {inPlan ? t("حذف از برنامه") : t("افزودن")}
         </button>
       </div>
+      {match.review && <p className="small warn-text">{tr("هم‌ارزی این درس نیازمند بررسی است.","Equivalence requires review.","التكافؤ يحتاج إلى مراجعة.")}</p>}
+      {!!bucket && <details className="course-family"><summary>{tr("هم‌گروه‌های معارف","Equivalent electives","المقررات المتكافئة")} · {fa(bucket)}{subjects.some(s=>s.bucket===bucket&&scenario.settings.general.passed.includes(s.id)) && tr(" · گذرانده شده"," · completed"," · مكتملة")}</summary>
+        {subjects.filter(s=>s.bucket===bucket).map(s=>s.title).join(" / ")}
+      </details>}
       {groups.length > 0 && <div className="course-teachers">
         <span className="small muted">{tr("استاد", "Instructor", "الأستاذ")}</span>
         {teachers.length === 0 && <span>{tr("اعلام نشده", "To be announced", "لم يُعلن بعد")}</span>}

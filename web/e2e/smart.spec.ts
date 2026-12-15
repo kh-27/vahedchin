@@ -1,3 +1,4 @@
+import {reportPdf} from "./reportPdf";
 import {readFileSync} from "node:fs";
 import {test,expect,type Page} from "@playwright/test";
 import {open,openView,arrange} from "./helpers";
@@ -14,16 +15,8 @@ async function fixture(page:Page) {
  ].map(([code,name,units,day,start,end,date])=>({...base,code,course:String(code).split("_")[0],group:String(code).split("_")[1],name,units,gender:"mixed",teacher:"استاد تست",sessions:[{kind:"lecture",type:"theory",day,date:null,start,end,week:"all",half:null,place:"کلاس ۱",weekNumber:null}],exams:[{kind:"final",date,start:"08:00",end:"10:00"}]}));
  await page.route("**/data/4051.json",route=>route.fulfill({json:term}));
 }
-function reportPdf() {
- const codes=["9000001_01","9000001_02","9000002_01","9000003_01"];
- const stream="BT /F1 12 Tf 50 700 Td "+codes.map((code,i)=>(i?"0 -20 Td ":"")+"("+code+") Tj").join(" ")+" ET";
- const objects=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids [3 0 R] /Count 1 >>","<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>","<< /Length "+Buffer.byteLength(stream)+" >>\nstream\n"+stream+"\nendstream","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
- let pdf="%PDF-1.4\n";const offsets=[0];for(let i=0;i<objects.length;i++){offsets.push(Buffer.byteLength(pdf));pdf+=`${i+1} 0 obj\n${objects[i]}\nendobj\n`;}
- const xref=Buffer.byteLength(pdf);pdf+="xref\n0 6\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF";
- return Buffer.from(pdf);
-}
 async function importReport(page:Page) {
- await page.locator('.report-upload input[type="file"]').setInputFiles({name:"report-212.pdf",mimeType:"application/pdf",buffer:reportPdf()});
+ await page.locator('.report-upload input[type="file"]').setInputFiles({name:"report-212.pdf",mimeType:"application/pdf",buffer:reportPdf(["9000001_01","9000001_02","9000002_01","9000003_01"])});
  await page.getByRole("button",{name:"تأیید و نمایش درس‌ها",exact:true}).click();
  await expect(page.locator(".smart-enroll")).toBeEnabled();
 }

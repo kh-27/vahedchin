@@ -1,3 +1,4 @@
+import { catalogFor, type Catalog } from "../core/general";
 /** Lookups over one term's data: by code, by course, by department, and search (FR-47, FR-48). */
 
 import type { Group, TermData } from "../core/types";
@@ -16,6 +17,7 @@ export interface CourseInfo {
 }
 
 export interface TermIndex {
+  general: Catalog;
   data: TermData;
   byCode: Map<string, Group>;
   courses: Map<string, CourseInfo>;
@@ -49,7 +51,7 @@ export function buildIndex(data: TermData): TermIndex {
   }
   for (const list of byDepartment.values()) list.sort((a, b) => a.name.localeCompare(b.name, "fa"));
   const faculties = [...new Set(data.departments.map((d) => d.faculty))].sort((a, b) => a.localeCompare(b, "fa"));
-  return { data, byCode, courses, byDepartment, faculties };
+  return { general:catalogFor(data.groups), data, byCode, courses, byDepartment, faculties };
 }
 
 /**

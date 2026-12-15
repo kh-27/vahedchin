@@ -21,7 +21,7 @@ export function codesFromText(text: string): string[] {
 }
 
 /** Cluster baselines with a font-relative tolerance, then join adjacent PDF fragments. */
-export function codesFromItems(items: ReportTextItem[]): string[] {
+export function codesFromItems(items: ReportTextItem[], lines?:string[]): string[] {
   const codes = new Set<string>();
   const rows: { y: number; height: number; items: ReportTextItem[] }[] = [];
   for (const item of [...items].sort((a, b) => b.y - a.y)) {
@@ -35,6 +35,7 @@ export function codesFromItems(items: ReportTextItem[]): string[] {
   }
   for (const row of rows) {
     const sorted = row.items.sort((a, b) => a.x - b.x);
+    lines?.push(sorted.map(item=>item.text).join(" "));
     let segment: ReportTextItem[] = [];
     const collect = () => {
       // Some PDF producers store the group token before the course token.

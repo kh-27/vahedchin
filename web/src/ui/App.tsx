@@ -1,3 +1,4 @@
+import { GeneralNotice, RuleDialog } from "./GeneralRules";
 import { resolveCombination, validateSchedule } from "../app/validateSchedule";
 import { ActionMenu, Icon } from "./Controls";
 import { SettingsPanel } from "./SettingsPanel";
@@ -5,8 +6,8 @@ import { Landing } from "./Landing";
 import { useSectionMotion } from "./motion";
 import { ScheduleLoader } from "./ScheduleLoader";
 import { setLanguage, t, tr, type Language } from "../lib/i18n";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { active, generateInput, smartInput, initialState, manualEventGroup, pickProblems, reducer, type Action, type AppState } from "../app/scenario";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { active, generateInput, smartInput, initialState, manualEventGroup, pickProblems, reduceWithCatalog, actionIssue, type Action, type AppState } from "../app/scenario";
 import type { PlanningMode } from "../worker/generate.worker";
 import { runGenerate, type Running } from "../app/runGenerate";
 import type { TermIndex } from "../app/termIndex";
@@ -18,7 +19,7 @@ import { loadState, persist, saveState } from "../storage/db";
 import { fa, faReportTime } from "../lib/text";
 import { Browse } from "./Browse";
 import { Results, type GenState } from "./Results";
-import { Settings } from "./Settings";
+const Settings = lazy(async () => ({default:(await import("./Settings")).Settings}));
 
 export function App() {
   const [language, changeLanguage] = useState<Language>(() => {
@@ -96,7 +97,8 @@ function remember(key: string, value: unknown) {
 function Ready({ index, controls, about }: { about: React.ReactNode; index: TermIndex; controls: React.ReactNode }) {
   const viewRef = useRef<HTMLDivElement>(null);
   const data = index.data;
-  const [state, rawDispatch] = useReducer(reducer, data.term, initialState);
+  const [state, rawDispatch] = useReducer((state:AppState,action:Action)=>reduceWithCatalog(state,action,index.general), data.term, initialState);
+  const [issue,setIssue]=useState<ReturnType<typeof actionIssue>>(null);
   const [loaded, setLoaded] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
   useSectionMotion(viewRef, loaded ? "dashboard" : "loading");
@@ -115,6 +117,8 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
   const [scheduleRevision, setScheduleRevision] = useState(0);
   const [mobileBoard, setMobileBoard] = useState(false);
   const dispatch = useCallback((action: Action) => {
+    const problem=currentScenario.current && actionIssue(currentScenario.current,action,index.general);
+    if (problem) { setIssue(problem); return; }
     if (action.type === "prefs" && lastGeneratedMode.current) pendingRescore.current = lastGeneratedMode.current;
     else { pendingRescore.current = null; lastGeneratedMode.current = null; }
     const job = running.current;
@@ -124,7 +128,7 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
     setApplied(false);
     setResultOpen(false);
     rawDispatch(action);
-  }, []);
+  }, [index]);
 
   // Re-run the full search after the preference editor closes, not just the old shortlist.
   useEffect(() => {
@@ -166,6 +170,11 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
     [scenario.courses],
   );
   const schedule = useMemo(() => validateSchedule(scenario, index), [scenario, index]);
+  useEffect(()=>{
+    if (schedule.general.duplicates.size && !settingsOpen) {
+      document.querySelector(".app > .general-notice")?.scrollIntoView({block:"nearest"});
+    }
+  },[schedule.general.duplicates.size,settingsOpen]);
   const problems = useMemo(() => pickProblems(scenario, index.byCode), [scenario, index]);
   useEffect(() => {
     if (gen.status === "error" || (gen.status === "done" && (gen.result.results.length === 0 || gen.result.mode === "smart"))) {
@@ -181,7 +190,10 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
       setGen({status:"error", message:tr("گروه‌های پیشنهاد با درس‌های این ترم سازگار نیستند. برنامهٔ قبلی حفظ شد.", "Invalid suggestion for this semester. Your previous plan was kept.", "المجموعات غير صالحة لهذا الفصل. تم الاحتفاظ بالجدول السابق.")});
       return;
     }
-    rawDispatch({type:"applyCombination",groups,replaceCourses});
+    const action:Action={type:"applyCombination",groups,replaceCourses};
+    const problem=actionIssue(scenario,action,index.general);
+    if (problem) {setIssue(problem);return;}
+    rawDispatch(action);
     setApplied(true);
     setScheduleRevision(value=>value+1);
     requestAnimationFrame(()=>document.getElementById("course-timetable-preview")?.scrollIntoView({block:"start",behavior:"instant"}));
@@ -284,6 +296,8 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
         </div>
       )}
 
+      {issue && <RuleDialog review={issue} close={()=>setIssue(null)} />}
+      <GeneralNotice rules={scenario.settings.general} review={schedule.general} />
       <div className="workspace-view" ref={viewRef}>
         <Browse schedule={schedule} index={index} scenario={scenario} dispatch={dispatch} faculty={place.faculty}
           department={place.department} onGenerate={()=>run("arrange")} onSmart={()=>run("smart")} generating={gen.status === "running"} generationMode={generationMode} scheduleRevision={scheduleRevision} generationApplied={applied}
@@ -295,8 +309,8 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
         }}
           onPlace={(faculty, department) => setPlace({ faculty, department })} />
         {resultOpen && <section className="workspace-results" aria-live="polite">
-          {gen.status === "done" && gen.result.results.length > 0 && applied && !schedule.pending.length && !schedule.conflicts.length && <p role="status">{tr("برنامه در جدول اعمال شد.", "Schedule applied to timetable.", "تم تطبيق الجدول.")}</p>}
-          <Results gen={gen} selectedCodes={schedule.picked.map(g=>g.code)} mode={generationMode} manualGroups={scenario.manualEvents.map(manualEventGroup)} index={index} colorOf={colorOf}
+          {gen.status === "done" && gen.result.results.length > 0 && applied && !schedule.general.blocked && !schedule.pending.length && !schedule.conflicts.length && <p role="status">{tr("برنامه در جدول اعمال شد.", "Schedule applied to timetable.", "تم تطبيق الجدول.")}</p>}
+          <Results rules={scenario.settings.general} gen={gen} selectedCodes={schedule.picked.map(g=>g.code)} mode={generationMode} manualGroups={scenario.manualEvents.map(manualEventGroup)} index={index} colorOf={colorOf}
             canRun={generationMode === "smart" ? !!scenario.reportGroups?.length : scenario.courses.length > 0} onRun={()=>run(generationMode)} onCancel={() => { const job = running.current; running.current = null; job?.cancel(); setGen({ status: "idle" }); }}
             onApply={codes => applyGroups(codes,generationMode === "smart")} />
           <button disabled={gen.status === "running"} onClick={() => setResultOpen(false)}>{tr("بستن نتایج", "Close results", "إغلاق النتائج")}</button>
@@ -304,7 +318,9 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
 
       </div>
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)}>
+          <Suspense fallback={<ScheduleLoader>{tr("بارگیری تنظیمات…","Loading settings…","تحميل الإعدادات…")}</ScheduleLoader>}>
           <Settings key={scenario.id} settings={scenario.settings} dispatch={dispatch} teachers={[...new Set(data.groups.map(g => g.teacher).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fa"))} />
+          </Suspense>
           <Backup state={state} dispatch={dispatch} />
       </SettingsPanel>}
 
@@ -327,7 +343,7 @@ function Ready({ index, controls, about }: { about: React.ReactNode; index: Term
   );
 }
 
-function ScenarioBar({ state, dispatch, term }: { state: AppState; dispatch: (a: Parameters<typeof reducer>[1]) => void; term: string }) {
+function ScenarioBar({ state, dispatch, term }: { state: AppState; dispatch: (a: Action) => void; term: string }) {
   const s = active(state);
   return (
     <div className="row gap scenario-bar">

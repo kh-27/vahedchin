@@ -1,3 +1,4 @@
+import { catalogFor, checkGeneral, defaultGeneral, lookup, normalizeGeneral, type Catalog, type GeneralRules } from "../core/general";
 import { matchesCourse, hasWeeklySchedule } from "../core/weekly";
 /** Scenarios: the user's chosen courses, picks and settings (FR-20 to FR-25, FR-42, FR-44, FR-71). */
 
@@ -15,6 +16,7 @@ export interface ScenarioCourse {
 }
 
 export interface Settings {
+  general: GeneralRules;
   standing: Standing;
   gpa: number | null;
   manualMin: number | null;
@@ -52,6 +54,7 @@ export interface AppState {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  general: defaultGeneral,
   standing: "normal",
   gpa: null,
   manualMin: null,
@@ -130,7 +133,33 @@ function withoutKey<T>(rec: Record<string, T>, key: string): Record<string, T> {
   return rest;
 }
 
-export function reducer(state: AppState, action: Action): AppState {
+/** Shared guard for Enter, buttons, drag/drop, direct reducer actions and generated proposals. */
+export function actionIssue(s:Scenario, action:Action, catalog?:Catalog) {
+  const rules = s.settings.general;
+  if (action.type==="applyCombination") {
+    const data=catalog ?? catalogFor(action.groups);
+    const ids=action.groups.map(g=>g.course);
+    if(!action.replaceCourses) ids.push(...s.courses.map(c=>c.course));
+    const check=checkGeneral(ids,rules,data,!!action.replaceCourses);
+    if(check.blocked) return check;
+  }
+  if(action.type==="addCourse" || (action.type==="pick" && action.group)) {
+    const data=catalog ?? (action.type==="pick" && action.group ? catalogFor([action.group]) : undefined);
+    const bucket=lookup(action.course,data).subject?.bucket;
+    if(bucket) {
+      const check=checkGeneral([...s.courses.map(c=>c.course),action.course],rules,data);
+      if(check.blocked && check.duplicates.has(bucket)) return check;
+    }
+  }
+  return null;
+}
+
+export function reducer(state:AppState,action:Action):AppState {
+  return reduceWithCatalog(state,action);
+}
+
+export function reduceWithCatalog(state: AppState, action: Action, catalog?:Catalog): AppState {
+  if (actionIssue(active(state),action,catalog)) return state;
   switch (action.type) {
     case "resetSelection": return update(state, s => ({ ...s, courses: [], picks: {}, snapshot: {}, manualEvents: [] }));
     case "setReportGroups": return update(state, (s) => ({ ...s, reportGroups: action.codes, reportSourceCodes: action.codes === null ? null : (action.sourceCodes ?? action.codes) }));
@@ -256,6 +285,7 @@ export function generateInput(s: Scenario, groups: readonly Group[]): GenerateIn
   return {
     groups: groups.filter((g) => matchesCourse(g.course,g) && wanted.has(g.course) && (!s.reportGroups || s.reportGroups.includes(g.code))),
     courses,
+    general: set.general,
     limits: unitLimits({ gpa: set.gpa, standing: set.standing, manualMin: set.manualMin, manualMax: set.manualMax }),
     gender: set.gender,
     blocks: [...set.blocks, ...s.manualEvents.map(({ day, start, end }) => ({ day, start, end }))],
@@ -375,6 +405,7 @@ export function normalizeScenario(x: unknown): Scenario | null {
     picks: x.picks,
     snapshot: (x.snapshot as Record<string, string> | undefined) ?? {},
     settings: {
+      general: normalizeGeneral(st.general),
       standing,
       gpa: numOrNull(st.gpa),
       manualMin: numOrNull(st.manualMin),

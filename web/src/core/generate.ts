@@ -1,3 +1,4 @@
+import { catalogFor, checkGeneral, completed, defaultGeneral, lookup, type GeneralRules } from "./general";
 /** Generate and rank every valid combination (FR-30 to FR-33, BR-1 to BR-8). */
 
 import { examsConflict, groupsConflict, sessionInBlock, type TimeBlock } from "./conflict";
@@ -34,6 +35,7 @@ export interface CourseChoice {
 }
 
 export interface GenerateInput {
+  general?: GeneralRules;
   /** Groups of the term; only those of the chosen courses are used. */
   groups: readonly Group[];
   courses: readonly CourseChoice[];
@@ -64,6 +66,7 @@ export interface Ranked {
 }
 
 export type Explanation =
+  | { kind: "general"; limit: boolean }
   | { kind: "no_candidates"; course: string; total: number; gender: number; excluded: number; blocked: number; notLocked: number }
   | { kind: "required_over_max"; minUnits: number; max: number }
   | { kind: "under_min"; maxUnits: number; min: number }
@@ -107,6 +110,15 @@ export function generate(input: GenerateInput): GenerateResult {
   const maxNodes = input.maxNodes ?? DEFAULT_MAX_NODES;
   const { min, max } = input.limits;
 
+  const general = input.general ?? defaultGeneral;
+  const catalog = catalogFor(input.groups);
+  const smart = !!input.maximizeUnits;
+  const mandatory = checkGeneral(input.courses.filter(c=>c.required).map(c=>c.course),general,catalog,smart);
+  if (mandatory.blocked) return empty({kind:"general",limit:mandatory.overLimit});
+  const done = completed(general);
+  const limit = smart && general.smartLimit;
+  let electives = 0;
+
   // Candidates per course after locks, exclusions, gender and blocked times.
   const byCourse = new Map<string, Group[]>();
   for (const g of input.groups) {
@@ -117,6 +129,10 @@ export function generate(input: GenerateInput): GenerateResult {
   const pool: Group[] = [];
   const slots: Slot[] = [];
   for (const choice of input.courses) {
+    const subject = lookup(choice.course,catalog).subject;
+    if (smart && subject && general.passed.includes(subject.id)) continue;
+    const bucket = subject?.bucket;
+    if (general.enforce && bucket && done.has(bucket)) continue;
     const all = byCourse.get(choice.course) ?? [];
     const counts = { total: all.length, gender: 0, excluded: 0, blocked: 0, notLocked: 0 };
     const ok: number[] = [];
@@ -145,10 +161,18 @@ export function generate(input: GenerateInput): GenerateResult {
 
   // Pairwise conflicts, as adjacency lists over pool indexes.
   const n = pool.length;
+  const buckets = pool.map(g=>lookup(g.course,catalog).subject?.bucket ?? 0);
   const conflictsWith: number[][] = Array.from({ length: n }, () => []);
   for (let i = 0; i < n; i++)
     for (let j = i + 1; j < n; j++)
-      if (pool[i]!.course !== pool[j]!.course && (input.allowClassConflicts ? pool[i]!.exams.some((a) => pool[j]!.exams.some((b) => examsConflict(a, b))) : groupsConflict(pool[i]!, pool[j]!))) {
+      {
+        const a = pool[i]!, b = pool[j]!;
+        if (a.course === b.course) continue;
+        const equivalent = general.enforce && buckets[i] !== 0 && buckets[i] === buckets[j];
+        const clash = input.allowClassConflicts
+          ? a.exams.some(x => b.exams.some(y => examsConflict(x,y)))
+          : groupsConflict(a,b);
+        if (!equivalent && !clash) continue;
         conflictsWith[i]!.push(j);
         conflictsWith[j]!.push(i);
       }
@@ -230,10 +254,12 @@ export function generate(input: GenerateInput): GenerateResult {
     for (const j of chosen) closeness += close[c * n + j]!;
     for (const x of lastCandidates) closeToChosen[x]! += close[x * n + c]!;
     for (const x of conflictsWith[c]!) blockedBy[x]!++;
+    if (limit && buckets[c]) electives++;
     chosen.push(c);
   };
 
   const untake = (c: number, depth: number) => {
+    if (limit && buckets[c]) electives--;
     chosen.pop();
     const p = profiles[c]!;
     for (const x of conflictsWith[c]!) blockedBy[x]!--;
@@ -278,7 +304,7 @@ export function generate(input: GenerateInput): GenerateResult {
     for (const c of slot.candidates) {
       if (!tick()) return;
       const u = units + pool[c]!.units;
-      if (blockedBy[c]! > 0 || u > max || u < min) continue;
+      if (blockedBy[c]! > 0 || (limit && electives >= 2 && buckets[c]) || u > max || u < min) continue;
       const p = profiles[c]!;
       let score = previousScore;
       if (scoreIds[c] !== previousProfile) {
@@ -343,7 +369,7 @@ export function generate(input: GenerateInput): GenerateResult {
     }
     for (const c of slot.candidates) {
       const u = units + pool[c]!.units;
-      if (blockedBy[c]! > 0 || u > max) continue;
+      if (blockedBy[c]! > 0 || (limit && electives >= 2 && buckets[c]) || u > max) continue;
       const prevDays = dayMask;
       const prevEarly = earlyMask;
       dayMask |= profiles[c]!.dayMask;

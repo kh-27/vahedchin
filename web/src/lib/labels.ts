@@ -68,6 +68,9 @@ export function warningText(w: ExamWarning): string {
 
 export function explanationText(e: Explanation, courseName: (code: string) => string): string {
   switch (e.kind) {
+    case "general":
+      return e.limit ? tr("بیش از دو درس انتخابی معارف قفل شده است.", "More than two Islamic studies electives are locked.", "تم تثبيت أكثر من مقررين اختياريين للمعارف الإسلامية.")
+        : tr("یک درس یا هم‌گروه آن قبلاً گذرانده شده یا چند درس هم‌ارز در انتخاب‌ها وجود دارد.", "A course or its equivalent was passed, or multiple equivalents are required.", "تم إكمال مجموعة أو اختيار مقررات متكافئة.");
     case "no_candidates": {
       const reasons = [
         e.total === 0 ? tr("این درس در داده این ترم گروهی ندارد", "no groups offered this semester", "لا توجد مجموعات في هذا الفصل") : "",

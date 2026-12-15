@@ -153,3 +153,18 @@
 .board-selected > div > .schedule-badge { max-width: 55%; }
 
 .board-heading { gap: 6px; flex-wrap: wrap; }
+
+.general-settings { grid-column:1/-1; }
+.general-switches,.history-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:10px; }
+.general-settings summary,.course-family summary { cursor:pointer; color:var(--accent); padding-block:8px; }
+.general-settings .field { margin-block:12px; }
+.general-switches .settings-toggle { font-size:13px; min-height:44px; }
+.history-list .check,.history-confirm .check { display:flex; align-items:center; gap:8px; width:100%; font-size:13px; min-height:40px; }
+.history-list .check input { flex:none; }
+.history-list > div { display:grid; align-content:start; gap:6px; border-top:1px solid var(--border); padding-top:10px; }
+.history-confirm { min-width:0; border:1px solid var(--border); border-radius:12px; }
+.rule-dialog.card { position:fixed; margin:auto; width:min(430px,92vw); max-height:80svh; color:var(--fg); padding:22px; }
+.rule-dialog::backdrop { background:#041b18a8; }
+.rule-dialog h2 { font-size:17px; }
+.rule-dialog p,.general-notice,.course-family { font-size:13px; line-height:1.9; }
+.rule-dialog .primary { width:100%; margin-top:14px; }

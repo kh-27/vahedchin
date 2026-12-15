@@ -1,3 +1,4 @@
+import { checkGeneral } from "../core/general";
 import { examsConflict, findConflicts, groupsConflict, sessionInBlock } from "../core/conflict";
 import { genderAllowed } from "../core/rules";
 import type { Group } from "../core/types";
@@ -68,6 +69,7 @@ export function validateSchedule(s: Scenario, index: TermIndex) {
   const selectedUnits = rows.reduce((total,row) => total + row.units,0);
   const scheduledUnits = rows.reduce((total,row) => total + (row.scheduled ? row.units : 0),0);
   return {
+    general: checkGeneral(rows.map(r=>r.course),s.settings.general,index.general),
     rows, byCourse: new Map(rows.map(row => [row.course,row])), picked, allGroups, report, pending,
     selectedCount: rows.length, validGroupCount: picked.length, scheduledCount: rows.length - pending.length,
     sessionCount: rows.reduce((n,row) => n + row.sessions.length,0),

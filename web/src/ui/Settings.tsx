@@ -1,3 +1,4 @@
+import { GeneralSettings } from "./GeneralRules";
 import { t, tr } from "../lib/i18n";
 /** FR-23 unit limits, FR-24 blocked times, FR-25 weighted preferences, FR-26 gender, FR-12 exam gap. */
 
@@ -93,6 +94,7 @@ export function Settings({ settings, dispatch, teachers }: { settings: S; dispat
         <label className="settings-toggle"><input type="checkbox" checked={set.allowClassConflicts} onChange={(e) => patch({ allowClassConflicts: e.target.checked })} />{tr("اجازه تداخل کلاس‌ها در چیدمان خودکار", "Allow overlapping classes in generated schedules", "السماح بتعارض المحاضرات في الجداول المقترحة")}</label>
         <p className="small muted">{tr("تداخل کلاس‌ها همچنان در برنامه مشخص می‌شود؛ تداخل امتحان مجاز نیست. تأیید نهایی با دانشگاه است.", "Class conflicts remain visible; exam conflicts are not allowed. University approval may be required.", "تظل تعارضات المحاضرات ظاهرة؛ لا يُسمح بتعارض الامتحانات. قد تتطلب موافقة الجامعة.")}</p>
       </fieldset>
+      <GeneralSettings rules={set.general} change={general=>patch({general})} />
       <fieldset className="settings-card stack">
         <legend>{tr("انتخاب استادها", "Instructor selection", "اختيار الأساتذة")}</legend>
         <p className="small muted">{tr("استاد ترجیحی در رتبه‌بندی اثر دارد؛ استاد کنارگذاشته‌شده در چیدمان خودکار استفاده نمی‌شود.", "Preferred instructors affect ranking; excluded instructors are omitted from generated schedules.", "يؤثر الأساتذة المفضلون في الترتيب؛ ويُستبعد الآخرون من الجداول المقترحة.")}</p>

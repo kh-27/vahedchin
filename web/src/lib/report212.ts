@@ -1,7 +1,7 @@
 import { codesFromItems } from "./reportCodes";
 
 /** Read explicit course/group pairs across all pages without a fixed report layout. */
-export async function readGolestanReport(file: File): Promise<string[]> {
+export async function readGolestanReport(file: File, lines?:string[]): Promise<string[]> {
   if (file.size > 15 * 1024 * 1024) throw new Error("too_large");
   const pdfjs = await import("pdfjs-dist");
   const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
@@ -37,7 +37,7 @@ export async function readGolestanReport(file: File): Promise<string[]> {
           }];
         });
         hasText ||= items.length > 0;
-        codesFromItems(items).forEach(code => codes.add(code));
+        codesFromItems(items,lines).forEach(code => codes.add(code));
       } finally {
         page.cleanup();
       }
