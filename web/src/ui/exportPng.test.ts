@@ -12,7 +12,8 @@ describe("FR-45 PNG layout", () => {
     expect(wrap(ctx, "اصول مهندسی سرامیک", 200, 3)).toEqual(["اصول مهندسی سرامیک"]);
     expect(wrap(ctx, "یک دو سه چهار", 50, 2)).toEqual(["یک دو", "سه…"]);
     expect(wrap(ctx, "یک دو سه چهار", 40, 2)).toEqual(["یک", "دو…"]);
-    expect(wrap(ctx, "خیلی‌خیلی‌طولانی", 20, 1)).toEqual(["خیلی‌خیلی‌طولانی"]); // a single long word stays
+    expect(wrap(ctx, "خیلی‌خیلی‌طولانی", 20, 1)).toEqual(["خی…"]);
+    expect(wrap(ctx,"خیلی‌خیلی‌طولانی",20,Infinity).join("")).toBe("خیلی‌خیلی‌طولانی");
     expect(wrap(ctx, "  ", 20, 1)).toEqual([]);
   });
   it("is taller with more hours and more exams", () => {

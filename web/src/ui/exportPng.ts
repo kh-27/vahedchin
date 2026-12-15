@@ -39,11 +39,11 @@ interface Sizes {
   height: number;
 }
 
-export function measure(layout: WeekLayout | null, exams: number): Sizes {
+export function measure(layout: WeekLayout | null, exams: number, pixelsPerMinute = PX_PER_MIN): Sizes {
   const top = PAD + 74;
-  const tableHeight = layout ? HEAD + (layout.t1 - layout.t0) * PX_PER_MIN : 40;
+  const tableHeight = layout ? HEAD + (layout.t1 - layout.t0) * pixelsPerMinute : 40;
   const examsTop = top + tableHeight + 36;
-  const height = examsTop + 40 + Math.max(1, exams) * EXAM_ROW + 56 + (layout?.blocks.length ?? 0)*56;
+  const height = examsTop + 40 + Math.max(1, exams) * EXAM_ROW + 56;
   return { top, tableHeight, examsTop, height };
 }
 
@@ -55,7 +55,17 @@ function examsOf(groups: Group[]) {
 
 /** Word wrap, at most maxLines lines; the last one gets "…" if cut. */
 export function wrap(ctx: Pick<CanvasRenderingContext2D, "measureText">, text: string, width: number, maxLines: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
+  const words = text.split(/\s+/).filter(Boolean).flatMap(word=>{
+    if(ctx.measureText(word).width<=width) return [word];
+    const parts:string[]=[];
+    let part="";
+    for(const character of word){
+      if(part && ctx.measureText(part+character).width>width){parts.push(part);part="";}
+      part+=character;
+    }
+    if(part) parts.push(part);
+    return parts;
+  });
   const lines: string[] = [];
   let line = "";
   for (const w of words) {
@@ -73,6 +83,30 @@ export function wrap(ctx: Pick<CanvasRenderingContext2D, "measureText">, text: s
   return kept;
 }
 
+type Block=WeekLayout["blocks"][number];
+function cardText(ctx:CanvasRenderingContext2D,b:Block,width:number) {
+  const location=sessionLocation(b.group,b.session);
+  const icon=virtual(b.group,b.session)?17:0;
+  ctx.font="bold 13px "+FONT;
+  const title=wrap(ctx,fa(b.group.name),Math.max(12,width-12-icon-(b.mark?22:0)),Infinity);
+  ctx.font="12px "+FONT;
+  const details=[timeRange(b.session.start,b.session.end),location.place,location.room]
+    .filter(Boolean).flatMap(text=>wrap(ctx,text,Math.max(12,width-12),Infinity));
+  return {title,details};
+}
+
+// A shared time scale gives every card sufficient space without shifting its actual times.
+function cardScale(ctx:CanvasRenderingContext2D,layout:WeekLayout|null) {
+  let scale=PX_PER_MIN;
+  for(const block of layout?.blocks ?? []){
+    const width=(WIDTH-2*PAD-GUTTER)/layout!.days.length/block.lanes-4;
+    const text=cardText(ctx,block,width);
+    const height=18*text.title.length+17*text.details.length+17;
+    scale=Math.max(scale,height/(block.end-block.start));
+  }
+  return scale;
+}
+
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -86,7 +120,8 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 export function draw(ctx: CanvasRenderingContext2D, input: PngInput): void {
   const layout = weekLayout(input.groups);
   const exams = examsOf(input.groups);
-  const size = measure(layout, exams.length);
+  const pixelsPerMinute = cardScale(ctx,layout);
+  const size = measure(layout, exams.length,pixelsPerMinute);
   const right = WIDTH - PAD;
 
   ctx.fillStyle = "#ffffff";
@@ -107,7 +142,7 @@ export function draw(ctx: CanvasRenderingContext2D, input: PngInput): void {
     const colW = (WIDTH - 2 * PAD - GUTTER) / layout.days.length;
     const colX = (i: number) => right - GUTTER - (i + 1) * colW;
     const y0 = size.top + HEAD;
-    const yOf = (min: number) => y0 + (min - layout.t0) * PX_PER_MIN;
+    const yOf = (min: number) => y0 + (min - layout.t0) * pixelsPerMinute;
 
     ctx.font = `bold 14px ${FONT}`;
     ctx.textAlign = "center";
@@ -140,7 +175,7 @@ export function draw(ctx: CanvasRenderingContext2D, input: PngInput): void {
       const x = colX(i) + colW - (b.lane + 1) * laneW + 2;
       const y = yOf(b.start) + 1;
       const w = laneW - 4;
-      const h = Math.max(20, (b.end - b.start) * PX_PER_MIN - 2);
+      const h = Math.max(20, (b.end - b.start) * pixelsPerMinute - 2);
       roundRect(ctx, x, y, w, h, 6);
       ctx.fillStyle = COURSE[input.colorOf(b.group.course) % COURSE.length]!;
       ctx.fill();
@@ -155,8 +190,6 @@ export function draw(ctx: CanvasRenderingContext2D, input: PngInput): void {
       ctx.textAlign = "right";
       ctx.fillStyle = INK;
       ctx.font = `bold 13px ${FONT}`;
-      const lineH = 17;
-      const room = Math.max(1, Math.floor((h - 22) / lineH));
       const icon = virtual(b.group,b.session) ? 17 : 0;
       if (icon) {
         ctx.save();
@@ -167,12 +200,19 @@ export function draw(ctx: CanvasRenderingContext2D, input: PngInput): void {
         ctx.stroke(new Path2D(monitorPath));
         ctx.restore();
       }
-      const lines = wrap(ctx, fa(b.group.name), w - icon - 10 - (b.mark ? 22 : 0), Math.min(3, room));
-      lines.forEach((t, k) => ctx.fillText(t, x + w - icon - 5, y + 16 + k * lineH));
-      ctx.font = `12px ${FONT}`;
+      const text=cardText(ctx,b,w);
+      let baseline=y+18;
+      text.title.forEach(line=>{
+        ctx.fillText(line,x+w-icon-6,baseline);
+        baseline+=18;
+      });
+      ctx.font = "12px "+FONT;
       ctx.fillStyle = MUTED;
-      const timeY = y + 16 + lines.length * lineH;
-      if (timeY < y + h - 2) ctx.fillText(`${fa(b.session.start)}–${fa(b.session.end)}`, x + w - 5, timeY);
+      baseline+=3;
+      for(const line of text.details){
+        ctx.fillText(line,x+w-6,baseline);
+        baseline+=17;
+      }
       if (b.mark) {
         ctx.textAlign = "left";
         ctx.fillStyle = ACCENT;
@@ -219,30 +259,19 @@ export function draw(ctx: CanvasRenderingContext2D, input: PngInput): void {
 
   ctx.fillStyle = MUTED;
   ctx.font = `13px ${FONT}`;
-  const locationTop=size.examsTop+40+Math.max(1,exams.length)*EXAM_ROW;
-  layout?.blocks.forEach((b,i)=>{
-    const y=locationTop+56*i;
-    const location=sessionLocation(b.group,b.session);
-    ctx.textAlign="right";
-    ctx.font="bold 15px "+FONT;
-    ctx.fillStyle=INK;
-    ctx.fillText([fa(b.group.name),DAY_NAMES[b.day],timeRange(b.session.start,b.session.end)].join("  ·  "),right,y+21,WIDTH-2*PAD);
-    ctx.font="14px "+FONT;
-    ctx.fillStyle=MUTED;
-    ctx.fillText([location.place,location.room].filter(Boolean).join("  ·  "),right,y+43,WIDTH-2*PAD);
-  });
   ctx.fillText(input.footer, right, size.height - PAD + 6);
 }
 
 /** Draws at 2x for sharp text and returns a PNG blob. */
-export function schedulePng(input: PngInput, scale = 2): Promise<Blob> {
+export async function schedulePng(input: PngInput, scale = 2): Promise<Blob> {
   const layout = weekLayout(input.groups);
-  const { height } = measure(layout, examsOf(input.groups).length);
+  await document.fonts.ready;
   const canvas = document.createElement("canvas");
-  canvas.width = WIDTH * scale;
-  canvas.height = Math.ceil(height * scale);
   const ctx = canvas.getContext("2d");
   if (!ctx) return Promise.reject(new Error("canvas is not available"));
+  const {height}=measure(layout,examsOf(input.groups).length,cardScale(ctx,layout));
+  canvas.width=WIDTH*scale;
+  canvas.height=Math.ceil(height*scale);
   ctx.scale(scale, scale);
   draw(ctx, input);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png"));

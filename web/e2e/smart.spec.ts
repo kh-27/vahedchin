@@ -55,6 +55,7 @@ test("FR-77/78/79: PDF enables smart proposals, previews preserve the old plan a
  await expect(page.locator(".board-selected > div")).toHaveCount(3);
  await expect(page.locator(".credit-total")).toContainText("۱۹");
  await expect(page.locator(".course-row")).toHaveCount(3);
+
  expect(await page.locator(".course-row > select").evaluateAll(elements=>elements.map(e=>(e as HTMLSelectElement).value).sort())).toEqual(expected);
  expect(await page.locator(".browse-board .block").evaluateAll(elements=>elements.map(e=>e.getAttribute("data-group")).sort())).toEqual(expected);
  await expect(page.locator(".exam-summary [data-stat=total] strong")).toHaveText("۳");
@@ -76,7 +77,7 @@ test("FR-77/78/79: PDF enables smart proposals, previews preserve the old plan a
    ctx.canvas.width=img.width;ctx.canvas.height=img.height;
    ctx.drawImage(img,0,0);
    const x=1024-992/6-2-20, y=141+120*.95+4;
-   const rgba=ctx.getImageData(Math.round(x*2),y*2,30,30).data;
+   const rgba=ctx.getImageData(Math.round(x*2),y*2,30,img.height-y*2).data;
    return [...rgba].filter((v,i)=>i%4===0&&v<100).length;
  },bytes.toString("base64"));
  expect(pixels).toBeGreaterThan(65);

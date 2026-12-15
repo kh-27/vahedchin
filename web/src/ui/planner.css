@@ -253,3 +253,11 @@
 
 @media(min-width:801px) { .week {--session-hour-height:90px;} }
 .week .block-location {line-height:1.25;}
+
+.enrollment-codes {padding:12px;}
+.enrollment-codes h3 {font-size:14px;margin:0;}
+.enrollment-codes p {margin-block:6px;}
+.enrollment-codes button {min-height:44px;font-size:12px;}
+.enrollment-code-list {max-height:180px;overflow:auto;margin-top:8px;direction:ltr;}
+.enrollment-code-list li {display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding-inline:8px;}
+.enrollment-code-list code {font-size:15px;user-select:text;white-space:pre;}
