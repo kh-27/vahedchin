@@ -43,4 +43,11 @@ test("final group codes, clipboard, deletion and complete PNG cards",async({page
   await page.reload();
   await expect(page.locator(".course-row > select")).toHaveCount(2);
   expect(await page.locator(".course-row > select").evaluateAll(els=>els.map(e=>(e as HTMLSelectElement).value))).toEqual(["1916021_15","0016100_08"]);
+  await page.getByRole("button",{name:"اقدامات بیشتر"}).click();
+  await page.getByRole("button",{name:"از نو بچین",exact:true}).click();
+  await page.getByRole("button",{name:"بله، از نو بچین"}).click();
+  await revealTimetable(page);
+  await expect(codes.getByRole("button",{name:"کپی همه کدها"})).toBeDisabled();
+  await codes.getByRole("button",{name:"نمایش کدها"}).click();
+  await expect(codes.locator("code")).toHaveCount(0);
 });

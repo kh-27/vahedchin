@@ -1,7 +1,7 @@
 import {reportPdf} from "./reportPdf";
 import {readFileSync} from "node:fs";
 import {test,expect,type Page} from "@playwright/test";
-import {open,openView,arrange} from "./helpers";
+import {open,openView,arrange,revealTimetable} from "./helpers";
 test.use({serviceWorkers:"block"});
 
 async function fixture(page:Page) {
@@ -41,6 +41,10 @@ test("FR-77/78/79: PDF enables smart proposals, previews preserve the old plan a
  await expect(page.getByText(/بیشترین واحد معتبر:/)).toContainText("۱۹");
  await expect(page.locator(".board-selected")).toContainText("برنامه قبلی");
  await expect(page.locator(".credit-total")).toContainText("۳");
+ await revealTimetable(page);
+ await page.locator(".enrollment-codes button[aria-expanded]").click();
+ await expect(page.locator(".enrollment-code-list code")).toHaveText(["9000009_01"]);
+ await page.locator(".enrollment-codes button[aria-expanded]").click();
  const second=cards.nth(1);const expected=(await second.getAttribute("data-codes"))!.split("|").sort();
  await expect(second.locator(".combination-courses")).toBeHidden();
  await second.locator(".course-breakdown summary").click();
