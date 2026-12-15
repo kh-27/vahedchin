@@ -261,3 +261,6 @@
 .enrollment-code-list {max-height:180px;overflow:auto;margin-top:8px;direction:ltr;}
 .enrollment-code-list li {display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding-inline:8px;}
 .enrollment-code-list code {font-size:15px;user-select:text;white-space:pre;}
+
+.enrollment-codes {margin-block:12px;}
+.enrollment-code-list .code-group {color:var(--accent);font-weight:700;background:var(--bg);border-radius:4px;padding-block:2px;}

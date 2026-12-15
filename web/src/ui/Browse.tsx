@@ -1,3 +1,4 @@
+import {EnrollmentCodes} from "./EnrollmentCodes";
 import { virtual } from "../lib/virtual";
 import { Virtual } from "./Virtual";
 import { reviewHistory } from "../lib/generalReport";
@@ -378,6 +379,7 @@ export function Browse({
       </details>}
       <Warnings report={report} />
       <ScheduleExport schedule={schedule} index={index} scenario={scenario} colorOf={colorOf} />
+      <EnrollmentCodes key={schedule.rows.filter(row=>row.scheduled && !row.invalid).map(row=>row.code).join("|")} groups={schedule.rows.flatMap(row=>row.scheduled && !row.invalid && row.group ? [row.group] : [])}/>
       </div>
       </div>
       {children}

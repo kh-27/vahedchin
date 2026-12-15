@@ -1,4 +1,3 @@
-import {EnrollmentCodes} from "./EnrollmentCodes";
 import { Virtual } from "./Virtual";
 import { StatusBadge } from "./ScheduleStatus";
 import type { Schedule, CourseStatus } from "../app/validateSchedule";
@@ -74,7 +73,6 @@ export function Plan({
         </p>
       </div>
 
-      <EnrollmentCodes key={schedule.picked.map(g=>g.code).join("|")} groups={schedule.picked}/>
     </section>
   );
 }

@@ -81,6 +81,8 @@ test("FR-77/78/79: PDF enables smart proposals, previews preserve the old plan a
    return [...rgba].filter((v,i)=>i%4===0&&v<100).length;
  },bytes.toString("base64"));
  expect(pixels).toBeGreaterThan(65);
+ await page.locator(".enrollment-codes button[aria-expanded]").click();
+ expect((await page.locator(".enrollment-code-list code").allTextContents()).sort()).toEqual(expected);
  await page.reload();await expect(page.locator(".report-file")).toContainText("report-212.pdf");await expect(page.locator(".credit-total")).toContainText("۱۹");
  expect(await page.locator(".course-row > select").evaluateAll(elements=>elements.map(e=>(e as HTMLSelectElement).value).sort())).toEqual(expected);
  expect(await page.locator(".browse-board .block").evaluateAll(elements=>elements.map(e=>e.getAttribute("data-group")).sort())).toEqual(expected);
@@ -113,6 +115,8 @@ test("manual automatic arrangement still applies immediately and a different com
  expect(await page.locator(".browse-board .block").evaluateAll(elements=>elements.map(e=>e.getAttribute("data-group")).sort())).toEqual(expected);
  await expect(page.locator(".credit-total")).toContainText("۱۹");
  await expect(page.locator(".exam-summary [data-stat=total] strong")).toHaveText("۳");
+ await page.locator(".enrollment-codes button[aria-expanded]").click();
+ expect((await page.locator(".enrollment-code-list code").allTextContents()).sort()).toEqual(expected);
 });
 
 test("FR-83: replacement is transactional and confirmed file survives restart and reload",async({page})=>{
