@@ -25,9 +25,15 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
   if (!layout) return <p className="muted">{t("هنوز کلاسی در این برنامه نیست.")}</p>;
   const { days, t0, t1, blocks } = layout;
   const hours = Array.from({ length: (t1 - t0) / 60 + 1 }, (_, i) => t0 / 60 + i);
-  const columns = `var(--hours-width, 2.2rem) repeat(${days.length}, minmax(0, 1fr))`;
+  // Give simultaneous sessions more space while retaining all weekday headers.
+  const shortDays = tr("ش ی د س چ پ ج", "Sat Sun Mon Tue Wed Thu Fri", "سبت أحد إثن ثلا أرب خمي جمع").split(" ");
+  const tracks = days.map(day => {
+    const lanes = Math.max(0, ...blocks.filter(b => b.day === day).map(b => b.lanes));
+    return `minmax(34px, ${lanes || 0.7}fr)`;
+  });
+  const columns = `var(--hours-width, 2.2rem) ${tracks.join(" ")}`;
   const duration = Math.max(60, t1 - t0);
-  const keyOf = (b: typeof blocks[number]) => [b.group.code, b.day, b.start, b.end].join(":");
+  const keyOf = (b: typeof blocks[number]) => [b.group.code, b.day, b.start, b.end, b.session.weekNumber, b.session.week, b.session.half, b.session.place].join(":");
   const detail = blocks.find(b => keyOf(b) === selected);
   const describe = (b: typeof blocks[number]) => [
     fa(b.group.name), t(DAY_NAMES[b.day]!), fa(b.session.start) + "–" + fa(b.session.end),
@@ -57,12 +63,13 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
       <div className="week-head" role="row" style={{ gridTemplateColumns: columns }}>
         <span />
         {days.map((d) => (
-          <span key={d} role="columnheader">
-            {t(DAY_NAMES[d]!)}
+          <span key={d} role="columnheader" aria-label={t(DAY_NAMES[d]!)} title={t(DAY_NAMES[d]!)}>
+            <b className="full-day">{t(DAY_NAMES[d]!)}</b>
+            <b className="short-day">{shortDays[d]}</b>
           </span>
         ))}
       </div>
-      <div className="week-body" style={{ gridTemplateColumns: columns, height: `var(--week-height, ${duration * PX_PER_MIN}px)` }}>
+      <div className="week-body" style={{ gridTemplateColumns: columns, height: `min(var(--week-height, ${duration * PX_PER_MIN}px), ${Math.max(108, duration * PX_PER_MIN)}px)` }}>
         <div className="week-hours">
           {hours.map((h) => (
             <span key={h} style={{ top: `${(h * 60 - t0) / duration * 100}%` }}>
@@ -75,7 +82,6 @@ export function WeekGrid({ groups, colorOf }: { groups: Group[]; colorOf: (cours
             {blocks
               .filter((b) => b.day === d)
               .map((b, i) => {
-                const extra = weekLabel(b.session);
                 return (
                   <button
                     data-flip-id={keyOf(b)}

@@ -38,6 +38,7 @@ test("FR-75/76: actions stay reachable after catalog and page scrolling", async 
   })).toBe(true);
   await page.locator(".plan-courses").scrollIntoViewIfNeeded();
   await expect(arrange(page)).toBeInViewport();
+  await page.getByRole("button",{name:"اقدامات بیشتر"}).click();
   await page.getByRole("button", { name: "افزودن فعالیت دستی", exact: true }).click();
   await expect(page.getByLabel("عنوان", { exact: true })).toBeInViewport();
   await page.getByLabel("عنوان", { exact: true }).fill("پروژه شخصی");
@@ -47,6 +48,11 @@ test("FR-75/76: actions stay reachable after catalog and page scrolling", async 
   await form.getByLabel("تا ساعت").fill("15:00");
   await form.getByRole("button", { name: "افزودن", exact: true }).click();
   await expect(page.locator(".manual-events > ul")).toContainText("پروژه شخصی");
+  const activities = page.locator(".activity-toggle");
+  await activities.click();
+  await expect(page.locator("#activity-list")).toBeHidden();
+  await activities.click();
+  await expect(page.locator("#activity-list")).toBeVisible();
   await revealTimetable(page);
   await expect(page.locator(".browse-board .week")).toContainText("پروژه شخصی");
   for (const theme of ["light", "dark"]) {
@@ -61,6 +67,7 @@ test("FR-75/76: actions stay reachable after catalog and page scrolling", async 
   await arrange(page).click();
   await expect(page.locator(".generation-feedback")).toBeVisible();
   page.once("dialog", dialog=>dialog.accept());
+  await page.getByRole("button",{name:"اقدامات بیشتر"}).click();
   await page.getByRole("button",{name:"شروع مجدد انتخاب واحد",exact:true}).click();
   await expect(page.locator(".course-row")).toHaveCount(0);
   await expect(page.locator(".manual-events > ul > li")).toHaveCount(0);

@@ -343,7 +343,6 @@ html[dir="ltr"] .demo-window { transform: rotate(3deg); }
 .schedule-column > .plan-calendar { padding: 14px 16px; }
 .schedule-column > .plan-calendar h2 { font-size: 14px; margin: 0; }
 @media (max-width: 800px) {
- .app { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
  .planner-actions { position: fixed; inset-inline: 10px; bottom: max(8px,env(safe-area-inset-bottom)); top: auto; display: grid; gap: 6px; padding: 8px; margin: 0; border-radius: 16px; box-shadow: 0 -4px 24px #0002; }
  .planner-overview { justify-content: space-between; font-size: 11px; }
  .planner-actions .planner-overview { gap: 2px 6px; }
@@ -351,8 +350,7 @@ html[dir="ltr"] .demo-window { transform: rotate(3deg); }
  .planner-actions button { min-width: 0; min-height: 36px; font-size: 11px; padding: 6px; }
  .planner-actions .mobile-board-toggle { display: block; position: static; box-shadow: none; border-radius: 10px; background: var(--fg); color: var(--bg); }
  .planner-actions .auto-arrange { grid-row: 1; grid-column: 1; }
- .planner-actions .mobile-board-toggle { grid-row: 1; grid-column: 2; }
- .planner-actions .quick-manual, .planner-actions .restart-selection { border: 0; background: var(--bg); }
+ .planner-actions .quick-manual, .planner-actions .restart-selection { border: 0; }
  .course-catalog { max-height: 56svh; overscroll-behavior-y: auto; padding: 8px; }
  .course-library { margin-block: 12px; }
  .manual-events { padding: 12px; }

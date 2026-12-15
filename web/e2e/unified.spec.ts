@@ -37,9 +37,11 @@ test("multiple courses, manual edits, failed generation and report-safe restart"
  await expect(page.getByText("هیچ ترکیب معتبری پیدا نشد.")).toBeVisible();
  await expect(page.locator(".board-selected > div")).toHaveCount(2);
  page.once("dialog", dialog=>dialog.dismiss());
+ await page.getByRole("button",{name:"اقدامات بیشتر"}).click();
  await page.getByRole("button", {name:"شروع مجدد انتخاب واحد"}).click();
  await expect(page.locator(".board-selected > div")).toHaveCount(2);
  page.once("dialog", dialog=>dialog.accept());
+ await page.getByRole("button",{name:"اقدامات بیشتر"}).click();
  await page.getByRole("button", {name:"شروع مجدد انتخاب واحد"}).click();
  await expect(page.locator(".board-selected > div")).toHaveCount(0);
  await expect(page.locator(".browse-board .block")).toHaveCount(0);
@@ -97,7 +99,9 @@ test("unified planning, generation, reset and recovery", async ({page}) => {
  await arrange(page).click();
  await expect(page.locator(".board-selected")).toContainText(group.name,{timeout:15000});
  await page.reload(); await expect(page.locator(".board-selected")).toContainText(group.name);
- page.once("dialog", d=>d.accept()); await page.getByRole("button",{name:"شروع مجدد انتخاب واحد"}).click();
+ page.once("dialog", d=>d.accept());
+ await page.getByRole("button",{name:"اقدامات بیشتر"}).click();
+ await page.getByRole("button",{name:"شروع مجدد انتخاب واحد"}).click();
  await expect(page.locator(".board-selected > div")).toHaveCount(0);
  await expect(page.locator(".credit-total")).toContainText("۰");
  await search.fill(group.course); await page.getByRole("button",{name:"افزودن",exact:true}).first().click();

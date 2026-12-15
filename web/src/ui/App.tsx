@@ -1,3 +1,4 @@
+import { ActionMenu, Icon } from "./Controls";
 import { SettingsPanel } from "./SettingsPanel";
 import { Landing } from "./Landing";
 import { useSectionMotion } from "./motion";
@@ -44,11 +45,11 @@ export function App() {
     if (term.status === "ready") remember("intro-seen", true);
   }, [term.status]);
   const controls = <div className="row gap appearance">
-    <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
-      {theme === "dark" ? tr("☀ حالت روشن", "☀ Light mode", "☀ الوضع الفاتح") : tr("☾ حالت تاریک", "☾ Dark mode", "☾ الوضع الداكن")}
+    <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? tr("☀ حالت روشن", "☀ Light mode", "☀ الوضع الفاتح") : tr("☾ حالت تاریک", "☾ Dark mode", "☾ الوضع الداكن")}>
+      <Icon name={theme === "dark" ? "sun" : "moon"} />
     </button>
     <select aria-label="Language / اللغة / زبان" value={language} onChange={(e) => changeLanguage(e.target.value as Language)}>
-      <option value="fa">فارسی</option><option value="en">English</option><option value="ar">العربية</option>
+      <option value="fa">FA</option><option value="en">EN</option><option value="ar">AR</option>
     </select>
   </div>;
   if (firstLoad && term.status === "loading") return (
@@ -61,7 +62,7 @@ export function App() {
   if (term.status === "loading") return <Shell><ScheduleLoader>{t("در حال دریافت داده ارائه دروس…")}</ScheduleLoader></Shell>;
   if (term.status === "error") return <Shell>{tr("داده دریافت نشد:", "Could not load data:", "تعذر تحميل البيانات:")} {term.message}</Shell>;
   if (!entered) return <Landing key={language} controls={controls} onEnter={() => { remember("entered", true); setEntered(true); }} />;
-  return <Ready index={term.index} controls={<>{controls}<button className="link home-link" onClick={() => { remember("entered", false); setEntered(false); }}>{tr("معرفی واحدچین", "About Vahedchin", "عن واحدچین")}</button></>} />;
+  return <Ready index={term.index} controls={controls} about={<button className="link home-link" onClick={() => { remember("entered", false); setEntered(false); }}>{tr("معرفی واحدچین", "About Vahedchin", "عن واحدچین")}</button>} />;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -92,7 +93,7 @@ function remember(key: string, value: unknown) {
   }
 }
 
-function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNode }) {
+function Ready({ index, controls, about }: { about: React.ReactNode; index: TermIndex; controls: React.ReactNode }) {
   const viewRef = useRef<HTMLDivElement>(null);
   const data = index.data;
   const [state, rawDispatch] = useReducer(reducer, data.term, initialState);
@@ -231,11 +232,12 @@ function Ready({ index, controls }: { index: TermIndex; controls: React.ReactNod
       <header className="top">
         <div className="topbar">
           <div className="brand"><span className="brand-mark" aria-hidden="true">و</span><div><h1>{t("واحدچین")}</h1><span>{tr("دانشگاه سمنان", "Semnan University", "جامعة سمنان")}</span></div></div>
-          <div className="row wrap gap">{controls}<button onClick={() => setSettingsOpen(true)} aria-label={tr("تنظیمات", "Settings", "الإعدادات")}>⚙ {t("تنظیمات")}</button><ScenarioBar state={state} dispatch={dispatch} term={data.term} /></div>
+          <div className="toolbar">{controls}<button onClick={() => setSettingsOpen(true)} aria-label={tr("تنظیمات", "Settings", "الإعدادات")}><Icon name="gear" /></button>
+            <ActionMenu label={tr("مدیریت برنامه", "Manage schedules", "إدارة الجداول")}><ScenarioBar state={state} dispatch={dispatch} term={data.term} />{about}</ActionMenu></div>
         </div>
         <div className="hero dashboard-intro">
-          <div><span className="eyebrow">{tr("هفته را از نو بچین", "Make room for your week", "رتّب أسبوعك من جديد")}</span><h2>{tr("میز انتخاب واحد", "Semester planner", "تخطيط الفصل الدراسي")}</h2>
-            <p>{tr("برنامهٔ فعال", "Current schedule", "الجدول الحالي")} · {scenario.name}</p></div>
+          <div><h2>{tr("میز انتخاب واحد", "Semester planner", "تخطيط الفصل الدراسي")}</h2>
+            <p>{tr("برنامهٔ فعال", "Current schedule", "الجدول الحالي")} · <bdi>{scenario.name}</bdi></p></div>
           <div className="term-panel"><span>{t("نیمسال جاری")}</span><strong>{fa(data.termTitle)}</strong><small>{t("داده گلستان:")} {faReportTime(data.reportDate, data.reportTime)}</small></div>
         </div>
       </header>

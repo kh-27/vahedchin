@@ -1,0 +1,124 @@
+/* Planner shell and compact controls */
+.app:has(.planner-dashboard) { max-width: 1680px; padding: 12px clamp(14px, 2vw, 36px) 40px; }
+.workspace-view { padding-block-start: 0; }
+.top .topbar { flex-wrap: nowrap; gap: 6px; padding: 0 0 8px; margin: 0; }
+.top .brand { gap: 8px; line-height: 1.2; }
+.top .brand-mark { width: 34px; height: 34px; font-size: 23px; border-radius: 11px 11px 3px; }
+.top .brand h1 { font-size: 20px; margin: 0; }
+.toolbar, .toolbar .appearance { display: flex; align-items: center; gap: 4px; }
+.toolbar button, .toolbar select, .planner-actions .action-menu > button, .planner-actions .mobile-board-toggle {
+  display: grid; place-items: center; min-height: 40px; min-width: 40px; padding: 0; border-radius: 11px;
+}
+.toolbar .appearance select { padding-inline: 5px; width: 55px; direction: ltr; font-weight: 600; }
+.toolbar button[aria-expanded=true], .planner-actions button[aria-expanded=true] { background: var(--mint); color: var(--ink); }
+.action-menu { position: relative; }
+.action-panel {
+  position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 45;
+  background: var(--card); padding: 7px; border: 1px solid var(--border); border-radius: 15px;
+  width: min(230px, 80vw); max-height: 55svh; overflow-y: auto; box-shadow: 0 10px 32px #0002;
+}
+.action-panel .scenario-bar { display: grid; gap: 2px; grid-template-columns: 1fr 1fr; }
+.action-panel .scenario-bar select { grid-column: 1/-1; width: 100%; padding-inline: 8px; min-width: 0; }
+.action-menu .action-panel button { width: 100%; min-height: 42px; font-size: 13px; margin: 0; white-space: normal; }
+.action-panel button:hover { background: var(--bg); }
+.action-panel .home-link { border-top: 1px solid var(--border); border-radius: 0; }
+.top .hero.dashboard-intro { display: flex; align-items: center; gap: 4px; padding: 10px 0 0; animation: none; }
+.dashboard-intro > div { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.top .dashboard-intro h2 { font-size: 20px; }
+.top .dashboard-intro p { margin: 0; max-width: 26vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dashboard-intro .term-panel { border: none; padding: 0; gap: 2px 6px; }
+.planner-actions { margin-bottom: 12px; padding: 7px 10px; border-radius: 14px; }
+.planner-overview { gap: 6px 16px; }
+.planner-overview strong { font-size: 15px; }
+.planner-actions .action-menu > button { border-color: transparent; }
+.planner-actions .restart-selection { color: var(--bad); }
+.planner-action-buttons { flex-wrap: nowrap; }
+.planner-actions .mobile-board-toggle { display: none; }
+.planner-actions .smart-enroll { white-space: normal; }
+.course-workspace { grid-template-columns: clamp(350px,34%,510px) minmax(0,1fr); gap: 16px; }
+.course-library > .card.manual-events { padding: 6px 12px; border-radius: 14px; }
+.manual-events .activity-toggle { display: flex; align-items: center; gap: 6px; min-height: 40px; color: var(--fg); font-weight: 800; font-size: 14px; opacity: 1; }
+.activity-toggle span { background: var(--bg); border-radius: 8px; padding: 1px 7px; color: var(--accent); }
+.manual-events .row > button { padding: 4px 10px; font-size: 12px; }
+#activity-list span { overflow-wrap: anywhere; }
+.course-catalog { padding: 8px; margin-block: 9px; scrollbar-width: thin; }
+.course-catalog > .card, .course-catalog .course { padding: 10px; border-radius: 12px; }
+.course-catalog .field input[type=search], .course-filters select { padding: 6px 10px; min-height: 42px; font-size: 14px; }
+.course-filters summary { color: var(--accent); cursor: pointer; font-size: 13px; padding-block: 6px; }
+.course-filters .field { flex: 1 1 145px; }
+.course-catalog .report-upload { padding: 7px; gap: 6px; }
+.course-catalog .report-panel { margin-block: 8px; }
+.course-catalog .report-text-fallback { font-size: 12px; }
+.course-catalog .courses > .course { margin-block: 0 7px; }
+.course-catalog .course-name { font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.course-head > button:last-child { padding: 4px 9px; font-size: 12px; min-height: 40px; max-width: 36%; white-space: normal; }
+.course.in-plan { background: color-mix(in srgb,var(--accent) 6%,var(--card)); }
+.course-meta { margin-block-start: 4px; gap: 4px; }
+.course-meta > span { padding: 1px 5px; }
+.course-teachers { margin-block-start: 6px; padding-block-start: 5px; gap: 5px; }
+.course-teachers .rating-stars { font-size: 13px; }
+.course-teachers .teacher-rating { overflow-wrap: anywhere; }
+.browse-board { padding: 14px; }
+.browse-board .board-heading h2 { font-size: 17px; }
+.board-heading > div { display: flex; align-items: center; gap: 10px; flex-direction: row-reverse; }
+.credit-total { display: flex; width: auto; height: auto; gap: 5px; padding: 7px 10px; font-size: 17px; border-radius: 10px; }
+.board-hint { margin: 4px 0 8px; }
+.browse-board .week { --week-height: clamp(340px,53svh,600px); font-size: clamp(12px,.96vw,14px); }
+.browse-board .week .block-time { font-size: .9em; direction: ltr; }
+.browse-board .week-scroll { overflow-x: auto; padding-block-end: 10px; }
+.browse-board .week .partial .mark { position: static; align-self: flex-start; line-height: 1.15; }
+.browse-board .week .block-name { -webkit-line-clamp: 3; }
+@media (min-width:801px) {
+  .planner-dashboard { scroll-margin-block-start: 6px; }
+  .course-workspace, .workspace-results, .plan-courses, .manual-events, .browse-board { scroll-margin-top: 84px; }
+  .planner-overview .action-panel { inset-inline: 0 auto; }
+}
+@media (max-width:800px) {
+  :root { --dock-clearance: calc(112px + env(safe-area-inset-bottom,0px)); scroll-padding-bottom: var(--dock-clearance); }
+  .app:has(.planner-dashboard) { padding: 8px 10px var(--dock-clearance); }
+  .top .brand { gap: 5px; }
+  .top .brand-mark { width: 28px; height: 28px; font-size: 20px; }
+  .top .brand h1 { font-size: 16px; }
+  .top .brand div > span { font-size: 10px; }
+  .toolbar, .toolbar .appearance { gap: 2px; }
+  .top .hero.dashboard-intro { padding-top: 6px; }
+  .top .dashboard-intro h2 { font-size: 15px; }
+  .top .dashboard-intro p { font-size: 11px; max-width: 45vw; }
+  .dashboard-intro .term-panel { flex-basis: 100%; background: var(--card); padding: 4px 7px; border-radius: 8px; }
+  .dashboard-intro .term-panel strong { font-size: 11px; }
+  .term-panel small { margin-inline-start: auto; }
+  .planner-actions { inset-inline: 0; grid-template-columns: minmax(0,1fr); bottom: 0; padding: 2px 10px calc(7px + env(safe-area-inset-bottom,0px)); gap: 2px; border-radius: 16px 16px 0 0; margin: 0; }
+  .planner-actions .planner-overview { flex-wrap: nowrap; gap: 3px; font-size: 11px; }
+  .planner-overview strong { font-size: 13px; }
+  .planner-actions .exam-jump { min-height: 40px; padding-inline: 2px; }
+  .planner-actions .action-panel { top: auto; bottom: 100%; }
+  .planner-action-buttons { grid-template-columns: 1fr 1.35fr 44px; gap: 6px; }
+  .planner-actions .mobile-board-toggle { display: grid; grid-column: 3; }
+  .planner-action-buttons button { min-height: 44px; font-size: 12px; padding: 3px; line-height: 1.4; }
+  .mobile-drop-target, .mobile-drag-notice { bottom: var(--dock-clearance); }
+  .course-library { margin-block: 8px; }
+  .course-catalog { max-height: 55svh; padding: 6px; }
+  .browse-board.mobile-board-open { padding: 9px; margin-block: 6px; }
+  .browse-board .week { --week-height: clamp(260px,46svh,420px); }
+  .browse-board .week-head span { padding-block: 6px; align-self: center; }
+  .browse-board .week .block-name, .browse-board .week-head span { font-size: clamp(10px,2.7vw,13px); }
+  .browse-board .week .block-time, .browse-board .board-hint { display: none; }
+  .browse-board .week-head span { overflow-wrap: anywhere; }
+  .browse-board .week-selection { padding: 8px; font-size: 13px; overflow-wrap: anywhere; }
+}
+@media(max-width:355px) {
+  .top .brand-mark { display: none; }
+  .planner-actions .planner-overview { font-size: 10px; }
+}
+
+.week-selection button { flex: none; white-space: nowrap; min-height: 40px; }
+.week-head [role=columnheader] { container-type: inline-size; }
+.week-head .short-day { display: none; }
+@container (max-width: 46px) {
+  .week-head .full-day { display: none; }
+  .week-head .short-day { display: inline; }
+}
+@container (max-width: 82px) {
+  :lang(en) .week-head .full-day { display: none; }
+  :lang(en) .week-head .short-day { display: inline; }
+}

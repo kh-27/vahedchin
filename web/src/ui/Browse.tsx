@@ -1,3 +1,4 @@
+import { ActionMenu, Icon } from "./Controls";
 import { ScheduleLoader } from "./ScheduleLoader";
 import { createPortal } from "react-dom";
 import { GroupDragHandle, type DragPosition } from "./GroupDragHandle";
@@ -121,21 +122,23 @@ export function Browse({
   return (
     <section className="planner-dashboard">
       <div className="planner-actions" role="region" aria-label={tr("اقدامات برنامه", "Planner actions", "إجراءات الجدول")}>
-        <div className="planner-overview"><span>{tr("درس‌های انتخاب‌شده", "Selected courses", "المقررات المختارة")}: <strong>{fa(scenario.courses.length)}</strong> · <strong>{faNumber(selectedUnits)}</strong> {tr("واحد", "credits", "وحدات")}</span>
+        <div className="planner-overview"><span><strong>{fa(scenario.courses.length)}</strong> {tr("درس", "courses", "مقررات")}</span><span><strong>{faNumber(selectedUnits)}</strong> {tr("واحد", "credits", "وحدات")}</span>
           <span className={conflictCount ? "planner-conflicts bad-text" : "planner-conflicts"} role="status">{conflictCount ? tr(`${fa(conflictCount)} تداخل`, `${conflictCount} conflicts`, `${fa(conflictCount)} تعارض`) : tr("بدون تداخل", "No conflicts", "لا تعارض")}</span>
           <button className="link exam-jump" onClick={() => document.getElementById("exam-schedule")?.scrollIntoView({ block: "start", behavior: "instant" })}>{tr("امتحان‌ها", "Exams", "الامتحانات")} {fa(pickedGroups.reduce((count, group) => count + group.exams.length, 0))} ↓</button>
-        </div>
-        <div className="planner-action-buttons">
+          <ActionMenu label={tr("اقدامات بیشتر", "More actions", "إجراءات إضافية")}>
           <button className="quick-manual" onClick={showManual}>{tr("افزودن فعالیت دستی", "Add an activity", "إضافة نشاط يدوي")}</button>
           <button className="restart-selection" onClick={onReset}>{tr("شروع مجدد انتخاب واحد", "Restart course selection", "بدء اختيار المقررات من جديد")}</button>
+          </ActionMenu>
+        </div>
+        <div className="planner-action-buttons">
           <button className="primary auto-arrange" title={tr("چیدن درس‌هایی که خودتان انتخاب کرده‌اید", "Arrange the courses you selected", "ترتيب المقررات التي اخترتها")} disabled={scenario.courses.length === 0 || reading || generating} onClick={onGenerate}>{generating && generationMode === "arrange" ? tr("در حال چیدن…", "Generating…", "جارٍ الترتيب…") : t("چیدن خودکار")}</button>
           <button className="smart-enroll secondary" disabled={!reportCodes?.size || reading || generating} title={reportCodes?.size ? tr("پیشنهاد درس و گروه از درس‌های مجاز گزارش؛ ابتدا پیش‌نمایش، سپس اعمال", "Suggest eligible courses from your report; preview before applying", "اقتراح مقررات مسموحة من التقرير؛ معاينة ثم تطبيق") : tr("ابتدا گزارش ۲۱۱ یا ۲۱۲ را وارد و تأیید کنید", "Import and confirm report 211 or 212 first", "استورد تقرير ٢١١ أو ٢١٢ وأكده أولاً")} onClick={onSmart}>{generating && generationMode === "smart" ? tr("در حال پیشنهاد…", "Finding suggestions…", "جارٍ الاقتراح…") : tr("انتخاب واحد هوشمند", "Smart course selection", "اختيار المقررات الذكي")}</button>
-          <button className="mobile-board-toggle" aria-controls="course-timetable-preview" aria-expanded={mobileBoard} onClick={() => setMobileBoard(!mobileBoard)}>{mobileBoard ? tr("بازگشت به درس‌ها", "Back to courses", "العودة للمقررات") : tr("نمایش جدول", "Show timetable", "عرض الجدول")}</button>
+          <button className="mobile-board-toggle" aria-controls="course-timetable-preview" aria-expanded={mobileBoard} onClick={() => setMobileBoard(!mobileBoard)} aria-label={mobileBoard ? tr("بازگشت به درس‌ها", "Back to courses", "العودة للمقررات") : tr("نمایش جدول", "Show timetable", "عرض الجدول")}><Icon name={mobileBoard ? "list" : "calendar"} /></button>
         </div>
       </div>
       <div className="course-workspace">
       <div className="course-library">
-      <ManualEvents scenario={scenario} dispatch={dispatch} open={manualOpen} onOpenChange={setManualOpen} />
+      <ManualEvents key={scenario.id} scenario={scenario} dispatch={dispatch} open={manualOpen} onOpenChange={setManualOpen} />
       <div className="course-catalog" role="region" aria-label={tr("فهرست دروس", "Course catalog", "قائمة المقررات")} tabIndex={0}>
       <div className="card stack">
         <label className="field">
@@ -161,7 +164,9 @@ export function Browse({
             ? tr("در برنامهٔ شماست", "In your schedule", "مضاف إلى جدولك")
             : tr("برای افزودن این درس Enter را بزنید.", "Press Enter to add this course.", "اضغط Enter لإضافة هذا المقرر.")}</p>}
         {!query.trim() && !reportCodes && (
-          <div className="row wrap gap">
+          <details className="course-filters">
+            <summary>{tr("فیلتر دروس", "Course filters", "تصفية المقررات")}{faculty && " · " + faculty}</summary>
+            <div className="row wrap gap">
             <label className="field grow">
               <span>{t("دانشکده")}</span>
               <select value={faculty} onChange={(e) => onPlace(e.target.value, null)}>
@@ -186,7 +191,8 @@ export function Browse({
                 ))}
               </select>
             </label>
-          </div>
+            </div>
+          </details>
         )}
       </div>
 

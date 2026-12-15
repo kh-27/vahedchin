@@ -38,12 +38,6 @@
 .preferred-days button[aria-pressed="true"] { background:var(--accent); color:var(--accent-fg); border-color:var(--accent); }
 .smart-enroll { font-weight:600; }
 @media(max-width:800px) {
- .app { padding-bottom:calc(220px + env(safe-area-inset-bottom)); }
- .planner-actions .smart-enroll { grid-row:2; grid-column:1 / -1; }
- .planner-actions .quick-manual,.planner-actions .restart-selection { grid-row:3; }
- .browse-board .week { --week-height:clamp(200px,30svh,270px); }
- .mobile-drop-target { bottom:185px; }
- .mobile-drag-notice { bottom:190px; }
  .combination-card { padding:14px; }
  .combination-head { align-items:stretch; }
  .combination-badges { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:6px; width:100%; }

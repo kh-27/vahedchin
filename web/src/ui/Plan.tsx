@@ -128,15 +128,16 @@ export function ManualEvents({ scenario, dispatch, open, onOpenChange }: { scena
   const [start, setStart] = useState("08:00");
   const [end, setEnd] = useState("09:00");
   const [place, setPlace] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const valid = !!name.trim() && !!start && !!end && start < end;
   return <section className="card stack manual-events" id="manual-activities">
-    <div className="row between gap"><div><h2>{tr("فعالیت‌های شخصی", "Personal activities", "الأنشطة الشخصية")}</h2><p className="small muted">{tr("کلاس، تمرین، پروژه و کارهای روزانه", "Classes, tutorials, projects and daily tasks", "محاضرات وتمارين ومشاريع ومهام يومية")}</p></div>
+    <div className="row between gap"><h2><button className="link activity-toggle" disabled={!scenario.manualEvents.length} aria-expanded={expanded && !!scenario.manualEvents.length} aria-controls="activity-list" onClick={() => setExpanded(!expanded)}>{tr("فعالیت‌های شخصی", "Personal activities", "الأنشطة الشخصية")} <span>{fa(scenario.manualEvents.length)}</span> {!!scenario.manualEvents.length && (expanded ? "▴" : "▾")}</button></h2>
     <button className="secondary small-btn" aria-expanded={open} aria-controls="manual-activity-form" onClick={() => onOpenChange(!open)}>{open ? tr("بستن فرم", "Close form", "إغلاق النموذج") : tr("فعالیت جدید", "New activity", "نشاط جديد")}</button></div>
     {open && <form id="manual-activity-form" className="stack" onSubmit={e => {
       e.preventDefault();
       if (!valid) return;
       dispatch({ type: "addManualEvent", event: { id: newId(), name: name.trim(), day, start, end, place: place.trim() } });
-      setName(""); setPlace(""); onOpenChange(false);
+      setExpanded(true); setName(""); setPlace(""); onOpenChange(false);
     }}>
     <p className="small muted">{tr("حل تمرین، کلاس مازاد یا کار شخصی را به جدول اضافه کنید. این بازه در چیدمان خودکار مسدود می‌شود.", "Add a tutorial, extra class or personal activity. This time is blocked when generating schedules.", "أضف تمريناً أو محاضرة إضافية أو نشاطاً شخصياً. يُحظر هذا الوقت عند إنشاء الجداول.")}</p>
     <div className="manual-fields"><label className="field grow"><span>{tr("عنوان", "Title", "العنوان")}</span><input type="text" value={name} onChange={(e) => setName(e.target.value)} /></label>
@@ -145,7 +146,7 @@ export function ManualEvents({ scenario, dispatch, open, onOpenChange }: { scena
     <label className="field grow"><span>{tr("مکان (اختیاری)", "Location (optional)", "المكان (اختياري)")}</span><input type="text" value={place} onChange={(e) => setPlace(e.target.value)} /></label>
     <button className="secondary" type="submit" disabled={!valid}>{t("افزودن")}</button></div>
     </form>}
-    <ul className="plain stack">{scenario.manualEvents.map((event) => <li key={event.id} className="row between gap"><span>{event.name} — {t(DAY_NAMES[event.day]!)} {fa(event.start)}–{fa(event.end)} {event.place}</span><button className="link bad-text" onClick={() => dispatch({ type: "removeManualEvent", id: event.id })}>{t("حذف")}</button></li>)}</ul>
+    <ul id="activity-list" hidden={!expanded || !scenario.manualEvents.length} className="plain stack">{scenario.manualEvents.map((event) => <li key={event.id} className="row between gap"><span>{event.name} — {t(DAY_NAMES[event.day]!)} {fa(event.start)}–{fa(event.end)} {event.place}</span><button className="link bad-text" onClick={() => dispatch({ type: "removeManualEvent", id: event.id })}>{t("حذف")}</button></li>)}</ul>
   </section>;
 }
 

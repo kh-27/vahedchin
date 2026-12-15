@@ -7,6 +7,7 @@ import "@fontsource/vazirmatn/arabic-800.css";
 import "./ui/app.css";
 import "./ui/redesign.css";
 import "./ui/combinations.css";
+import "./ui/planner.css";
 
 // FR-51, FR-53: installable and usable offline after the first visit.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

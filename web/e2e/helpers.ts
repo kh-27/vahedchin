@@ -40,6 +40,7 @@ export async function revealTimetable(page: Page) {
 /** Pick the first faculty and its first department/level, add its first course that has weekly classes. */
 export async function addFirstCourse(page: Page): Promise<string> {
   await openView(page, /دروس/);
+  if (!await page.getByLabel("دانشکده").isVisible()) await page.locator(".course-filters summary").click();
   await page.getByLabel("دانشکده").selectOption({ index: 1 });
   await page.getByLabel("گروه آموزشی و مقطع").selectOption({ index: 1 });
   const cards = page.locator("li.course");
