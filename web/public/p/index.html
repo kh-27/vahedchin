@@ -1,72 +1,83 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#102820">
-  <title>ارائهٔ پروژهٔ واحدچین</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; background: #edf2eb; color: #17322a; font: 1rem/1.8 Tahoma, sans-serif; }
-    main { width: min(100% - 2rem, 62rem); margin: clamp(1rem, 6vw, 4rem) auto; }
-    .hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 2rem; align-items: center; padding: clamp(1.5rem, 5vw, 3.6rem); border-radius: 1.7rem; color: #f2f7ed; background: radial-gradient(ellipse at 5% 95%, #2d5e46, transparent 65%), #102820; }
-    h1 { margin: .3rem 0 .75rem; font-size: clamp(2rem, 5vw, 3.55rem); line-height: 1.35; }
-    p { margin: 0; }
-    .eyebrow { display: flex; align-items: center; gap: .55rem; color: #c8f19a; font-size: .84rem; }
-    .eyebrow::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
-    .intro { color: #c9dbcd; max-width: 25rem; }
-    a { color: inherit; text-decoration: none; }
-    a:focus-visible { outline: 3px solid #629846; outline-offset: 4px; }
-    .video { display: inline-flex; align-items: center; gap: .8rem; margin-top: 1.5rem; padding: .72rem 1rem; border-radius: .85rem; background: #c8f19a; color: #142a1c; font-weight: bold; }
-    .video:hover { background: #dcf8be; }
-    .calendar { align-self: center; min-width: 0; border: 1px solid #a7c9b04d; border-radius: 1.1rem; padding: .85rem; background: #e8ffe511; }
-    .calendar-title { margin-bottom: .7rem; color: #d7eadd; font-size: .85rem; }
-    .grid { display: grid; grid-template: repeat(5, 1fr) / repeat(6, minmax(0, 1fr)); aspect-ratio: 1.55; gap: .23rem; }
-    .grid span { border-radius: .25rem; border: 1px solid #ffffff15; }
-    .grid .mint { background: #b8e998; border: 0; }
-    .grid .blue { background: #94cbd3; border: 0; }
-    .grid .peach { background: #edc5a1; border: 0; }
-    .resources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; margin-top: .8rem; }
-    .resource { display: grid; gap: .25rem; min-width: 0; padding: 1rem; border: 1px solid #c8d5ca; border-radius: 1rem; background: #fffefa; }
-    .resource:hover { border-color: #428662; background: #f7fbf5; }
-    .resource-title { display: flex; justify-content: space-between; gap: .5rem; font-weight: bold; }
-    .resource small { color: #486456; font-size: .82rem; }
-    .note { margin-top: 1rem; padding: .9rem 1rem; border-inline-start: 3px solid #6d9b72; color: #38564a; font-size: .87rem; }
-    @media(max-width: 700px) {
-      .hero { grid-template-columns: 1fr; gap: 1.35rem; }
-      .calendar { max-width: 27rem; width: 100%; }
-      .grid { aspect-ratio: 2.7; }
-      .resources { grid-template-columns: 1fr; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#073d34">
+<title>واحدچین | ارائهٔ پروژه</title>
+<link rel="icon" href="../icons/favicon-64.png">
+<style>
+@font-face{font-family:Vazir;src:url(vazirmatn-arabic-400-normal.woff2);font-display:swap}
+@font-face{font-family:Vazir;src:url(vazirmatn-arabic-800-normal.woff2);font-weight:800;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ec;color:#123f36;font:1rem/1.65 Vazir,Tahoma,sans-serif}
+main{width:min(1180px,94%);margin:auto}
+header,footer,.row,.actions,.days,.card{display:flex;align-items:center;gap:.75rem}
+header,footer,.row{justify-content:space-between}
+header{padding:1.15rem .3rem}
+.brand{display:flex;align-items:center;gap:.55rem;font-size:1.45rem;font-weight:800}
+.brand img{border-radius:12px}
+.university,footer{font-size:.85rem;color:#49665b}
+.hero{isolation:isolate;position:relative;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(1.5rem,4vw,4rem);padding:clamp(1.5rem,5vw,4.3rem);min-height:450px;color:#fffaf1;border-radius:2rem;background:radial-gradient(ellipse at 0 100%,#227863,transparent 57%),#073d34}
+.hero:before{content:"";z-index:-1;position:absolute;left:-22%;top:-57%;width:73%;height:195%;border-radius:50%;transform:rotate(-32deg);border:1px solid #97edbb55;box-shadow:0 0 0 22px #88d8a814,0 0 0 48px #88d8a810,0 0 0 80px #88d8a810,0 0 0 118px #88d8a80b}
+h1{font-size:clamp(3rem,5.7vw,5.1rem);line-height:1.22;margin:0;font-weight:800}
+h1 em{display:block;color:#cefa87;font-style:normal}
+.intro{max-width:32rem;color:#e1ede5;margin:1rem 0 1.6rem}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer}
+.actions{flex-wrap:wrap}
+.action{display:inline-flex;align-items:center;gap:.6rem;border-radius:.8rem;padding:.65rem 1rem;font-weight:800;border:1px solid #81a79a}
+.primary{background:#d0fa89;color:#173e2b;border-color:transparent}
+a:focus-visible,button:focus-visible{outline:3px solid #ff913f;outline-offset:3px}
+.sheet{position:relative;color:#193e36;background:#fffef8;padding:1.25rem;border-radius:1.2rem;box-shadow:-7px 8px 0 #a9c8a4,-12px 14px 0 #316556,0 20px 40px #04261e55;transform:rotate(-2deg)}
+.sheet h2{font-size:1.15rem;margin:0}
+.dot{width:.65rem;height:.65rem;background:#396951;border:2px solid #c2edac;border-radius:50%}
+.days{margin:.9rem 0;gap:.35rem}
+.days button{flex:1;border:0;background:#ecefe4;color:#42574b;padding:.5rem .15rem;border-radius:.5rem}
+.days button[aria-pressed=true]{background:#174d40;color:white}
+.slots{display:grid;grid-template-columns:3rem 1fr;grid-template-rows:repeat(3,3.25rem);gap:.4rem;align-items:stretch;background:repeating-linear-gradient(0deg,transparent 0,transparent calc(33.33% - 1px),#e2e4d8 calc(33.33% - 1px),#e2e4d8 33.33%)}
+time{align-self:center;font-size:.82rem;color:#486157;direction:ltr;text-align:center}
+.lesson{align-self:center;border-inline-start:4px solid #598c54;border-radius:.5rem;background:#def1c7;padding:.45rem .7rem;font-size:.9rem;font-weight:800}
+.lesson.second{background:#f1e1fc;border-color:#996dae}
+.lesson.third{background:#ffdfc5;border-color:#b7764a}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1rem 0}
+.card{background:#e0ebdb;border:1px solid #c3d3bb;border-radius:1.2rem;padding:1.2rem 1.4rem}
+.card.alt{background:#ede7f6;border-color:#d8cfe5}
+.icon{font:800 1.3rem/1.3 monospace;display:grid;place-items:center;width:3rem;height:3rem;border:1px solid #173e3638;border-radius:1rem}
+.card b,.card small{display:block}.card small{color:#456054}.arrow{margin-inline-start:auto;font-size:1.35rem}
+footer{border-top:1px solid #ccd5c9;padding:.85rem .3rem 1.5rem}
+@media(prefers-reduced-motion:no-preference){.action,.card{transition:transform .2s,box-shadow .2s}.action:hover,.card:hover{transform:translateY(-3px);box-shadow:0 6px 16px #14352820}.slots.changed .lesson{animation:arrive .28s ease-out}@keyframes arrive{from{opacity:.3;transform:translateY(5px)}}}
+@media(max-width:760px){main{width:min(94%,37rem)}.hero{grid-template-columns:1fr;gap:1.65rem;padding:1.55rem 1.35rem 2rem;border-radius:1.35rem}.sheet{transform:none}.links{grid-template-columns:1fr;gap:.55rem}.card{padding:.85rem 1rem}.university{font-size:.76rem}header{padding:.75rem .2rem}}
+</style>
 </head>
-<body>
-  <main>
-    <header class="hero">
-      <div>
-        <p class="eyebrow">ارائهٔ پروژه · دانشگاه سمنان</p>
-        <h1>واحدچین</h1>
-        <p class="intro">برنامهٔ هفتگی‌ات را بچین، تداخل کلاس‌ها و امتحان‌ها را ببین و کدهای انتخاب واحدت را برای گلستان آماده کن.</p>
-        <a class="video" href="https://drive.google.com/file/d/1AQDb4SKgmKimoO8ZjOqkG6p2ZTc0UXl9/view?usp=drive_link"><span aria-hidden="true">▶</span> تماشای ویدئوی ارائه</a>
-      </div>
-      <div class="calendar" aria-hidden="true">
-        <p class="calendar-title">جدول هفتگی</p>
-        <div class="grid">
-          <span></span><span class="mint"></span><span></span><span></span><span class="blue"></span><span></span>
-          <span></span><span class="mint"></span><span></span><span></span><span class="blue"></span><span></span>
-          <span class="peach"></span><span></span><span class="mint"></span><span></span><span></span><span></span>
-          <span class="peach"></span><span></span><span class="mint"></span><span></span><span></span><span class="blue"></span>
-          <span></span><span></span><span></span><span class="peach"></span><span></span><span class="blue"></span>
-        </div>
-      </div>
-    </header>
-    <nav class="resources" aria-label="پیوندهای پروژه">
-      <a class="resource" href="https://kh-27.github.io/vahedchin/"><span class="resource-title">نسخهٔ آنلاین <span aria-hidden="true">↖</span></span><small>ورود به میز انتخاب واحد</small></a>
-      <a class="resource" href="https://github.com/kh-27/vahedchin"><span class="resource-title">مخزن گیت‌هاب <span aria-hidden="true">↖</span></span><small>کد، مستندات و تاریخچهٔ تغییرات</small></a>
-      <a class="resource" href="https://zaya.io/kh2706"><span class="resource-title">لینک جایگزین <span aria-hidden="true">↖</span></span><small>مسیر دوم دسترسی به پروژه</small></a>
-    </nav>
-    <p class="note">هنگام آماده‌سازی این ارائه، بخش ارسال جدید در سامانهٔ LMS هنوز باز نشده بود.</p>
-  </main>
-</body>
-</html>
+<body><main>
+<header><div class="brand"><img src="../icons/favicon-64.png" alt="" width="38" height="38">واحدچین</div><span class="university">ارائهٔ پروژه · دانشگاه سمنان</span></header>
+<section class="hero">
+<div><h1>انتخاب واحد،<em>در یک نگاه.</em></h1><p class="intro">درس‌هایت را کنار هم بچین، تداخل کلاس‌ها و امتحان‌ها را ببین و کدهای برنامهٔ نهایی را برای گلستان بردار.</p>
+<div class="actions"><a class="action primary" href="https://drive.google.com/file/d/1AQDb4SKgmKimoO8ZjOqkG6p2ZTc0UXl9/view?usp=drive_link"><span aria-hidden="true">▶</span> تماشای ارائه</a><a class="action" href="https://kh-27.github.io/vahedchin/">اجرای واحدچین <span aria-hidden="true">↖</span></a></div></div>
+<section class="sheet" aria-label="نمونهٔ تعاملی برنامه"><div class="row"><h2>یک هفته با واحدچین</h2><span class="dot" aria-hidden="true"></span></div>
+<div class="days" role="group" aria-label="انتخاب روز نمونه"><button aria-pressed="true">شنبه</button><button aria-pressed="false">یکشنبه</button><button aria-pressed="false">دوشنبه</button></div>
+<div class="slots" aria-live="polite"><time>۰۸:۰۰</time><span class="lesson">برنامه‌سازی وب</span><time>۱۰:۰۰</time><span class="lesson second">ساختمان داده</span><time>۱۳:۰۰</time><span class="lesson third">آزمایشگاه سیستم‌عامل</span></div></section>
+</section>
+<nav class="links" aria-label="پیوندهای تکمیلی"><a class="card" href="https://github.com/kh-27/vahedchin"><span class="icon" dir="ltr" aria-hidden="true">&lt;/&gt;</span><span><b>مخزن گیت‌هاب</b><small>کد منبع، مستندات و تاریخچهٔ نسخه‌ها</small></span><span class="arrow" aria-hidden="true">↖</span></a><a class="card alt" href="https://zaya.io/kh2706"><span class="icon" aria-hidden="true">↗</span><span><b>لینک جایگزین پروژه</b><small dir="ltr">zaya.io/kh2706</small></span><span class="arrow" aria-hidden="true">↖</span></a></nav>
+<footer>هنگام آماده‌سازی این ارائه، بخش ارسال جدید در سامانهٔ LMS هنوز باز نشده بود.</footer>
+</main><script>
+const schedules = [
+  [['۰۸:۰۰','برنامه‌سازی وب'],['۱۰:۰۰','ساختمان داده'],['۱۳:۰۰','آزمایشگاه سیستم‌عامل']],
+  [['۰۹:۰۰','ریاضی مهندسی'],['۱۱:۰۰','زبان تخصصی'],['۱۴:۰۰','طراحی الگوریتم‌ها']],
+  [['۰۸:۰۰','مدارهای منطقی'],['۱۰:۰۰','پایگاه داده'],['۱۵:۰۰','کارگاه کامپیوتر']]
+];
+const buttons = document.querySelectorAll('.days button');
+const slots = document.querySelector('.slots');
+buttons.forEach((button, index) => button.addEventListener('click', () => {
+  if (button.getAttribute('aria-pressed') === 'true') return;
+  buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  schedules[index].forEach(([time, title], row) => {
+    slots.children[row * 2].textContent = time;
+    slots.children[row * 2 + 1].textContent = title;
+  });
+  slots.classList.remove('changed');
+  requestAnimationFrame(() => requestAnimationFrame(() => slots.classList.add('changed')));
+}));
+</script></body></html>
