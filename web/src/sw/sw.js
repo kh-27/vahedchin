@@ -68,6 +68,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (request.mode === "navigate") {
+    // The presentation links are a standalone page, outside the planner shell.
+    if (["p", "p/", "p/index.html"].includes(path)) return;
     event.respondWith(caches.match(BASE, { cacheName: SHELL, ignoreVary: true }).then((hit) => hit || fetch(request)));
     return;
   }
